@@ -1,8 +1,11 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.7";
-    var BUILD_ID = "3.4.7_cep_18";
+    var VERSION = "3.4.8";
+    var BUILD_ID = "3.4.8_cep_19";
+    var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
+    var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
+    var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -102,6 +105,18 @@
     }
     function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
     function safeText(v) { return String(v === null || v === undefined ? "" : v); }
+    function versionParts(value) {
+        var m = String(value || "").replace(/^v/i, "").match(/(\d+)\.(\d+)\.(\d+)/);
+        return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : [0, 0, 0];
+    }
+    function isNewerVersion(candidate, current) {
+        var a = versionParts(candidate), b = versionParts(current), i;
+        for (i = 0; i < 3; i++) {
+            if (a[i] > b[i]) return true;
+            if (a[i] < b[i]) return false;
+        }
+        return false;
+    }
 
     /* ---------------- Pixel wordmark ---------------- */
     var GLYPHS = {
@@ -224,6 +239,9 @@
         autoLoadTried: null,
         lockId: null,
         lastControllerId: null,
+        updateInfo: null,
+        updateDismissed: null,
+        updateTimer: null,
         busyTimer: null,
         inlineEditing: false,
         colorDrag: null,
@@ -245,6 +263,7 @@
     try {
         App.targetId = localStorage.getItem("si.targetComp") || null;
         App.liveKey = localStorage.getItem("si.liveKey") === "1";
+        App.updateDismissed = localStorage.getItem("si.updateDismissed") || null;
     } catch (e) {}
 
     function setConnection(kind, text, tip) {
@@ -362,6 +381,8 @@
             render();
             startPolling();
             setTimeout(pollOnce, 600);
+            setTimeout(checkForUpdates, 1800);
+            if (!App.updateTimer) App.updateTimer = setInterval(checkForUpdates, UPDATE_INTERVAL_MS);
         } catch (e) {
             App.fatal = e.message || String(e);
             App.booted = true;
@@ -457,15 +478,29 @@
             brand.innerHTML = '<span class="brand-mark">' + pixelWordSVG(3, { gap: 3, sep: 7 }) + "</span>";
             brand.setAttribute("data-built", "1");
         }
-        var publish = $("#publishBtn");
-        if (publish) {
-            if (!publish.getAttribute("data-built")) {
-                publish.innerHTML = icon("upload") + "<span>Publish</span>";
-                publish.setAttribute("data-built", "1");
-            }
-            publish.hidden = !(App.state && App.state.controller) || !!(App.state && App.state.essential);
+        var updateBar = $("#updateBar"), updateMessage = $("#updateMessage");
+        if (updateBar) {
+            var update = App.updateInfo;
+            updateBar.hidden = !update;
+            if (update && updateMessage) updateMessage.textContent = "SwitchyItchy " + String(update.tag).replace(/^v/i, "") + " is available.";
         }
         updateConnectionFromState();
+    }
+    function checkForUpdates() {
+        if (typeof fetch !== "function") return;
+        fetch(UPDATE_API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+            .then(function (response) {
+                if (!response.ok) throw new Error("Update check failed.");
+                return response.json();
+            })
+            .then(function (release) {
+                if (!release || !release.tag_name || release.draft || release.prerelease) return;
+                var tag = String(release.tag_name);
+                if (App.updateDismissed === tag || !isNewerVersion(tag, VERSION)) return;
+                App.updateInfo = { tag: tag, url: release.html_url || UPDATE_RELEASES };
+                renderChrome();
+            })
+            .catch(function () {});
     }
 
     function renderFatal() {
@@ -1452,6 +1487,7 @@
         var items = [
             { label: "Load Selected Layer…", icon: "corner-down-right", action: "load-controller-selected" },
             { label: "New Master Control…", icon: "plus", action: "new-controller" },
+            { label: "Publish to Essential Graphics…", icon: "upload", action: "publish-page" },
             { sep: true }
         ];
         if (essential) {
@@ -2292,6 +2328,25 @@
     var ACTIONS = {
         "retry-boot": function () { boot(); },
         "refresh-state": function () { refreshState({ preserveScroll: true }); },
+        "update-view": function () {
+            var info = App.updateInfo;
+            if (!info || !info.url) return;
+            try {
+                if (CS && typeof CS.openURLInDefaultBrowser === "function") {
+                    CS.openURLInDefaultBrowser(info.url);
+                    return;
+                }
+            } catch (ignoreBrowser) {}
+            try { window.open(info.url, "_blank"); } catch (ignoreWindow) {}
+        },
+        "update-dismiss": function () {
+            var info = App.updateInfo;
+            if (!info) return;
+            App.updateDismissed = info.tag;
+            try { localStorage.setItem("si.updateDismissed", info.tag); } catch (ignoreStore) {}
+            App.updateInfo = null;
+            renderChrome();
+        },
         "new-controller": function () {
             confirmLockedControllerChange("Creating another Master Control will unlock the panel. Continue?", openNewController);
         },

@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.7 - CEP host
+ * SWITCHYITCHY 3.4.8 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.7";
+    var VERSION = "3.4.8";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.7_cep_18";
+    var BUILD_ID = "3.4.8_cep_19";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
