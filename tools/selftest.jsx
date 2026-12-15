@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.0.0 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.1.0 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.0.0", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.1.0", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
@@ -298,6 +298,13 @@
         check("renderSwitchThumbnails ok", r.ok === true, r.error);
         check("thumbnail path returned", r.files && r.files.length === 1 && String(r.files[0].path).indexOf(".png") > 0,
             r.files && r.files.length);
+        var firstThumbPath = r.files && r.files[0] ? String(r.files[0].path) : "";
+        r = call("renderSwitchThumbnails", { name: "Look", index: 0 });
+        check("re-render ok", r.ok === true, r.error);
+        check("re-render uses a fresh filename", firstThumbPath && r.files && r.files.length === 1 &&
+            String(r.files[0].path) !== firstThumbPath, r.files && r.files[0] ? r.files[0].path : "");
+        check("re-render returns a crop", r.files && r.files[0] && r.files[0].crop &&
+            r.files[0].crop.w > 0 && r.files[0].crop.h > 0, r.files && r.files[0] && r.files[0].crop);
 
         section("Create Color (Shape Layers mode)");
         r = call("createColor", { name: "Skin", mode: "layers", shapeLayerIds: [A.layer.id] });

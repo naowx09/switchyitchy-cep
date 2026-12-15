@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.0.0 - CEP host
+ * SWITCHYITCHY 3.1.0 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.0.0";
+    var VERSION = "3.1.0";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.0.0_cep_5";
+    var BUILD_ID = "3.1.0_cep_6";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -2755,6 +2755,7 @@ var SI_HOST = (function () {
         if (only !== null && (only < 0 || only >= entry.labels.length)) throw new Error("SwitchyItchy could not find that Item.");
         var folder = thumbFolder(),
             safe = String(comp.id + "_" + p.name).replace(/[^a-z0-9_-]+/gi, "_"),
+            stamp = String(new Date().getTime()) + "_" + Math.floor(Math.random() * 1000000),
             files = [], dup = null;
         app.beginUndoGroup("SwitchyItchy thumbnails");
         try {
@@ -2769,8 +2770,16 @@ var SI_HOST = (function () {
                 setSoloOnly(dup, lanes);
                 var fx = findEffect(dupCtl, p.name);
                 if (!fx) throw new Error("The thumbnail composition lost the Switch control.");
-                try { fx.property(1).setValue(stateWantedValue(entry, i)); } catch (ignoreValue) {}
-                var path = folder.fsName + "/" + safe + "_" + i + ".png",
+                // Keyframes on the source switch would make setValue() fail and
+                // leave every thumbnail showing the same keyed state. The
+                // duplicate is throw-away, so strip its keys before setting.
+                var switchProp = fx.property(1);
+                try { while (switchProp.numKeys > 0) switchProp.removeKey(switchProp.numKeys); } catch (ignoreKeys) {}
+                try { switchProp.setValue(stateWantedValue(entry, i)); } catch (ignoreValue) {}
+                // Fresh filename per render generation: CEF can cache or lock a
+                // displayed file on Windows, which otherwise shows an old image
+                // with the new crop after artwork moves between Items.
+                var path = folder.fsName + "/" + safe + "_" + stamp + "_" + i + ".png",
                     file = new File(path);
                 if (file.exists) file.remove();
                 dup.saveFrameToPng(0, file);
@@ -2781,6 +2790,23 @@ var SI_HOST = (function () {
             app.endUndoGroup();
             try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
         }
+        // Best-effort cleanup of this Switch's older generations. Files still
+        // held open by the panel are left for a later render.
+        try {
+            var all = folder.getFiles(function (f) { return (f instanceof File) && f.name.indexOf(safe + "_") === 0; }) || [];
+            for (var c = 0; c < all.length; c++) {
+                var candidate = all[c], fileName = String(candidate.name);
+                if (only === null) {
+                    if (fileName.indexOf(safe + "_" + stamp + "_") === 0) continue;
+                    try { candidate.remove(); } catch (ignoreOld) {}
+                } else {
+                    var tail = "_" + only + ".png";
+                    if (fileName.length < tail.length || fileName.substring(fileName.length - tail.length) !== tail) continue;
+                    if (fileName.indexOf(safe + "_" + stamp + "_") === 0) continue;
+                    try { candidate.remove(); } catch (ignoreOldOne) {}
+                }
+            }
+        } catch (ignoreCleanup) {}
         return SI_ok({
             files: files,
             signature: switchThumbSignature(comp, ctl.name, p.name, entry)
