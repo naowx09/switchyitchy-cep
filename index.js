@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.1.1";
-    var BUILD_ID = "3.1.1_cep_7";
+    var VERSION = "3.2.0";
+    var BUILD_ID = "3.2.0_cep_8";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -782,61 +782,46 @@
         var linked = item.linked || [], count = linked.length;
         var num = (index + 1 < 10 ? "0" : "") + (index + 1);
         var nameAttr = escAttr(sw.name), label = esc(item.label);
-        var html = '<div class="switch-card' + (flipped ? " flipped" : "") + '" data-item-index="' + index + '" data-switch="' + nameAttr + '">' +
-            '<div class="switch-card-inner">';
+        var flipLabel = flipped ? "Show thumbnail" : "Show artwork in " + item.label;
+        var html = '<div class="switch-card' + (flipped ? " flipped" : "") + '" data-action="thumb-key" data-name="' + nameAttr + '" data-index="' + index + '" data-item-index="' + index + '" data-switch="' + nameAttr + '" tabindex="0" role="button" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(item.label) + ' at the playhead">';
 
-        html += '<div class="switch-card-face front" data-action="thumb-key" data-name="' + nameAttr + '" data-index="' + index + '" role="button" tabindex="0" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(item.label) + ' at the playhead">' +
-            '<span class="thumb-frame' + (thumb ? "" : " empty") + '">' +
+        html += '<div class="card-top">' +
+            '<span class="card-num">' + num + "</span>" +
+            '<button class="card-title" type="button" data-action="inline-rename" data-rename-kind="item" data-name="' + nameAttr + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + label + "</button>" +
+            '<button class="card-btn flat danger" type="button" data-action="item-remove" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
+            "</div>";
+
+        html += '<div class="switch-card-body">' +
+            '<div class="switch-card-body-inner">' +
+            '<div class="switch-body-face front">' +
+            '<div class="thumb-stage">' +
             (thumb ? thumbSvg(thumb, "thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") +
-            '<span class="thumb-number">' + num + "</span>" +
-            "</span>" +
-            '<span class="thumb-caption">' +
-            '<span class="thumb-copy">' +
-            '<button class="thumb-name" type="button" data-action="inline-rename" data-rename-kind="item" data-name="' + nameAttr + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + label + "</button>" +
-            '<span class="thumb-meta">' + (count ? plural(count, "layer") : "No artwork") + "</span>" +
-            "</span>" +
-            "</span>" +
-            '<div class="card-action-row" data-action="noop">' +
-            '<button class="card-action-btn grip-btn" type="button" data-action="noop" data-drag-handle data-kind="item" data-index="' + index + '" data-switch="' + nameAttr + '" aria-label="Reorder item" data-tip="Drag to reorder">' + icon("grip", "icon-grip") + "</button>" +
-            '<span class="card-action-spacer"></span>' +
-            '<button class="card-action-btn thumb-refresh" type="button" data-action="thumb-refresh" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
-            '<button class="card-action-btn thumb-details" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Show artwork in ' + escAttr(item.label) + '" aria-expanded="' + (flipped ? "true" : "false") + '" data-tip="Show artwork">' + icon("list") + "</button>" +
-            "</div></div>";
-
-        html += '<div class="switch-card-face back" aria-hidden="' + (flipped ? "false" : "true") + '">' +
-            '<div class="card-back-head">' +
-            '<span class="thumb-number static">' + num + "</span>" +
-            '<span class="card-back-copy">' +
-            '<button class="thumb-name" type="button" data-action="inline-rename" data-rename-kind="item" data-name="' + nameAttr + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + label + "</button>" +
-            '<span class="thumb-meta">' + (count ? plural(count, "linked layer") : "No artwork linked") + "</span>" +
-            "</span>" +
-            '<button class="card-action-btn danger card-delete-btn" type="button" data-action="item-remove" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
-            "</div>" +
-            '<div class="card-back-body">';
+            '<button class="thumb-refresh" type="button" data-action="thumb-refresh" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
+            "</div></div>" +
+            '<div class="switch-body-face back">' +
+            '<div class="art-scroll">';
         if (count) {
             html += '<div class="art-list">';
             for (var k = 0; k < linked.length; k++) {
-                html += '<div class="art-row" data-name="' + nameAttr + '" data-layer="' + escAttr(linked[k].layerId) + '" data-art-name="' + escAttr(linked[k].name) + '">' + icon("layers") +
+                html += '<div class="art-row" data-action="noop" data-name="' + nameAttr + '" data-layer="' + escAttr(linked[k].layerId) + '" data-art-name="' + escAttr(linked[k].name) + '">' + icon("layers") +
                     '<button class="art-name" type="button" data-action="artwork-select" data-name="' + nameAttr + '" data-layer-id="' + escAttr(linked[k].layerId) + '" data-tip="Click to select · drag to another Item" title="Click to select in Timeline">' + esc(linked[k].name) + "</button>" +
-                    '<div class="art-actions">' +
-                    '<button class="icon-btn" type="button" data-action="unlink-artwork" data-name="' + nameAttr + '" data-index="' + index + '" data-layer="' + escAttr(linked[k].layerId) + '" aria-label="Unlink layer" data-tip="Unlink from this Item">' + icon("unlink") + "</button>" +
-                    "</div></div>";
+                    '<button class="art-unlink" type="button" data-action="unlink-artwork" data-name="' + nameAttr + '" data-index="' + index + '" data-layer="' + escAttr(linked[k].layerId) + '" aria-label="Unlink layer" data-tip="Unlink from this Item">' + icon("unlink") + "</button>" +
+                    "</div>";
             }
             html += "</div>";
         } else {
             html += '<div class="art-empty">No artwork layers are linked to this Item yet.</div>';
         }
-        html += "</div>" +
-            '<div class="card-action-row back-actions" data-action="noop">' +
-            '<button class="add-art-circle" type="button" data-action="item-add-artwork" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Add selected artwork" data-tip="Add selected artwork">' + icon("plus") + "</button>" +
-            '<span class="card-action-spacer"></span>' +
-            '<button class="card-action-btn" type="button" data-action="item-select" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
-            '<button class="card-action-btn card-flip-back" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Back to thumbnail" data-tip="Back to thumbnail">' + icon("image") + "</button>" +
+        html += '<div class="add-wrap"><button class="add-art-circle" type="button" data-action="item-add-artwork" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Add selected artwork" data-tip="Add selected artwork">' + icon("plus") + "</button></div>" +
+            "</div></div>" +
             "</div></div>";
-        html += "</div>";
 
-        // The overlay is a sibling of the rotating inner wrapper so the flipped
-        // back face never mirrors its text.
+        html += '<div class="card-action-row">' +
+            '<button class="card-btn flat hover-bright" type="button" data-action="item-select" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
+            '<button class="card-btn flip-btn" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="' + escAttr(flipLabel) + '" aria-expanded="' + (flipped ? "true" : "false") + '" data-tip="' + (flipped ? "Show thumbnail" : "Show artwork") + '">' + icon(flipped ? "image" : "list") + "</button>" +
+            "</div>";
+
+        // Direct child of the card so it never rotates or mirrors with the body.
         html += '<div class="art-drop-overlay" aria-hidden="true">' +
             '<span class="art-drop-chip yes">' + icon("corner-down-right") + "<span>Drop here → " + num + " · " + label + "</span></span>" +
             '<span class="art-drop-chip no">' + icon("check") + "<span>Already in this item</span></span>" +
@@ -867,7 +852,7 @@
         var type = sw.type === "slider" ? "slider" : "dropdown";
         var control = findControl(sw.name) || { pushed: false };
         var linked = sw.linkedCount || 0;
-        var html = '<div class="page"><div class="detail-head">';
+        var html = '<div class="page' + (App.liveKey ? " live-on" : "") + '"><div class="detail-head">';
         html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
             '<span class="detail-kicker">Switch · ' + (control.pushed ? "Published" : "Local") + "</span></div>";
         html += '<div class="detail-title-row">' +
@@ -2155,8 +2140,16 @@
             var modified = IS_MAC ? !!ev.metaKey : !!ev.ctrlKey;
             if (!App.liveKey && !modified) return;
             var res = await perform("keySwitch", { name: name, index: index }, { quiet: true, silent: true });
-            if (res.ok) toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
-            else if (res.error) toast("error", res.error);
+            if (res.ok) {
+                var card = el.closest ? el.closest(".switch-card") : null;
+                if (card) {
+                    card.classList.remove("keyed-flash");
+                    void card.offsetWidth;
+                    card.classList.add("keyed-flash");
+                    setTimeout(function () { card.classList.remove("keyed-flash"); }, 650);
+                }
+                toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
+            } else if (res.error) toast("error", res.error);
         },
         "controller-picker": function (el) { openControllerPicker(el); },
         "controller-menu": function (el) { openControllerMenu(el); },
@@ -2459,7 +2452,7 @@
         return { card: card, same: parseInt(card.getAttribute("data-item-index"), 10) === d.from };
     }
     function beginArtworkDrag(e) {
-        if (artworkDrag) return;
+        if (App.liveKey || artworkDrag) return;
         var row = e.target.closest ? e.target.closest(".art-row") : null;
         if (!row || e.target.closest('[data-action="unlink-artwork"]')) return;
         var card = row.closest(".switch-card");
@@ -2624,12 +2617,16 @@
             if (!card) return null;
             var grip = target.closest("[data-drag-handle]");
             var isControl = card.classList.contains("control-card");
-            // Switch cards reorder from their grip only, so tile clicks stay free
-            // for selection and keying.
-            if (!isControl && !grip) return null;
-            if (!grip && target.closest("button, a, input, textarea, select")) return null;
+            if (isControl) {
+                if (!grip && target.closest("button, a, input, textarea, select")) return null;
+            } else {
+                // Whole-card drag while Live key is off; buttons, the title text
+                // and artwork rows keep their own gestures.
+                if (App.liveKey) return null;
+                if (target.closest("button, a, input, textarea, select, .art-row")) return null;
+            }
             return {
-                handle: grip || card,
+                handle: isControl ? (grip || card) : card,
                 card: card,
                 kind: isControl ? "control" : "item",
                 index: parseInt(isControl ? card.getAttribute("data-index") : card.getAttribute("data-item-index"), 10),
@@ -2833,10 +2830,10 @@
                 if (App.modal) return;
                 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
                 if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select")) return;
-                var card = e.target.closest ? e.target.closest(".control-card, .switch-card-face.front[data-action]") : null;
+                var card = e.target.closest ? e.target.closest(".control-card, .switch-card[data-action]") : null;
                 if (card) {
                     e.preventDefault();
-                    if (card.classList.contains("front")) {
+                    if (card.classList.contains("switch-card")) {
                         var keyHandler = ACTIONS["thumb-key"];
                         if (keyHandler) keyHandler(card, e);
                     } else {

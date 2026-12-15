@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.1.1_cep_7";
+    var BUILD_ID = "3.2.0_cep_8";
     var rev = 1;
 
     function clone(v) { return JSON.parse(JSON.stringify(v)); }
@@ -155,7 +155,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.1.1",
+            version: "3.2.0",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,

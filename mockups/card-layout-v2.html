@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchyItchy — Card Layout Mockup v2</title>
+<style>
+    :root {
+        --bg:#1e1f22; --surface:#2b2d31; --surface-2:#303237; --hover:#35373c; --inset:#1a1b1e;
+        --line:#3f4147; --line-soft:#33353a; --text:#f2f3f5; --sub:#b5bac1; --muted:#80848e;
+        --accent:#339eff; --accent-2:#6bdcff; --accent-soft:rgba(51,158,255,.14); --accent-line:rgba(51,158,255,.38);
+        --danger:#ed6a6a; --danger-soft:rgba(237,106,106,.13); --success:#5dd39e;
+        --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { background:#141518; color:var(--text); font:13px/1.45 var(--font); -webkit-font-smoothing:antialiased; padding:16px; overflow-x:hidden; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+    .ic-fill { fill:currentColor; stroke:none; }
+
+    .stage { display:flex; flex-wrap:wrap; align-items:flex-start; gap:18px; justify-content:center; }
+    .panel {
+        width:740px; max-width:100%; height:860px; flex:0 0 auto; overflow:hidden; display:flex; flex-direction:column;
+        border:1px solid #34373d; border-radius:10px; background:var(--bg); box-shadow:0 24px 62px rgba(0,0,0,.55);
+        transition:width .25s ease;
+    }
+    .panel.narrow { width:460px; }
+    @media (max-width: 800px) {
+        .panel { height:auto; min-height:860px; }
+    }
+    .topbar { display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 12px; border-bottom:1px solid var(--line); background:rgba(30,31,34,.94); flex:0 0 auto; }
+    .brand { flex:1; font-family:ui-monospace,Consolas,monospace; font-weight:800; font-size:20px; letter-spacing:.06em; color:var(--accent); display:flex; align-items:center; gap:5px; user-select:none; }
+    .brand .x { color:var(--accent-2); font-size:15px; margin:0 4px; }
+    .publish { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid #4ba9ff; border-radius:7px; background:linear-gradient(180deg,#3aa2fb,#2e8bdd); color:#fff; font-size:11px; font-weight:600; }
+    .publish .ic { width:15px; height:15px; }
+    .view { flex:1; overflow-y:auto; padding:12px 12px 24px; }
+    .view::-webkit-scrollbar { width:10px; }
+    .view::-webkit-scrollbar-thumb { background:#3a3c42; border-radius:10px; border:2px solid var(--bg); }
+    .page { display:flex; flex-direction:column; gap:12px; }
+
+    .detail-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .back-btn { display:inline-flex; align-items:center; gap:5px; padding:0; border:0; background:none; color:var(--sub); font-size:10px; font-weight:700; letter-spacing:.02em; }
+    .back-btn .ic { width:13px; height:13px; }
+    .detail-kicker { margin-left:auto; color:var(--muted); font-size:8px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    .detail-title-row { display:flex; align-items:center; gap:10px; }
+    .detail-icon { display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--accent-2); flex:0 0 auto; }
+    .detail-icon .ic { width:19px; height:19px; }
+    .detail-copy { min-width:0; flex:1; }
+    .detail-title { margin:0; padding:0; border:0; background:none; font-size:17px; font-weight:700; letter-spacing:-.02em; text-align:left; }
+    .detail-sub { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:3px; color:var(--muted); font-size:10px; }
+    .pushed { color:var(--success); font-weight:600; display:inline-flex; align-items:center; gap:3px; }
+    .pushed .ic { width:10px; height:10px; }
+    .detail-actions { display:flex; align-items:center; gap:3px; }
+    .icon-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--sub); transition:background-color .12s, color .12s, border-color .12s; }
+    .icon-btn:hover { background:var(--hover); color:var(--text); }
+    .icon-btn.danger:hover { background:var(--danger-soft); color:var(--danger); }
+
+    .detail-toolbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .segmented { display:inline-flex; align-items:center; gap:2px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--inset); }
+    .segmented button { height:24px; padding:0 8px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:10px; font-weight:600; }
+    .segmented button.active.dropdown { color:#fff; background:linear-gradient(180deg,#327fbf,#2b6fa8); }
+    .segmented button.active.slider { color:#fff; background:linear-gradient(180deg,#287889,#216674); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:27px; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--surface-2); color:var(--text); font-size:10px; font-weight:600; white-space:nowrap; }
+    .btn .ic { width:13px; height:13px; }
+    .btn.primary { border-color:#4ba9ff; background:linear-gradient(180deg,#3aa2fb,#2e8bdd); color:#fff; }
+    .switch-view-tools { margin-left:auto; display:flex; align-items:center; gap:5px; }
+    .switch-view-tools .icon-btn { width:30px; height:30px; border-color:var(--line); background:var(--surface); }
+    .switch-view-tools .icon-btn:hover { border-color:#565b64; background:var(--hover); color:var(--text); }
+    .switch-view-tools .icon-btn.live-on { color:#f5c84b; border-color:rgba(245,200,75,.6); background:rgba(245,200,75,.12); box-shadow:0 0 0 2px rgba(245,200,75,.10); }
+
+    /* board + card */
+    .board { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+    .card {
+        height:236px; display:flex; flex-direction:column; overflow:hidden;
+        border:1px solid var(--line); border-radius:9px; background:var(--surface);
+        cursor:grab;
+        transition:border-color .12s ease, background-color .12s ease;
+    }
+    .card:hover { border-color:#4a4d54; }
+    .card.flipped { border-color:var(--accent-line); background:var(--surface-2); }
+    .card:active { cursor:grabbing; }
+    .card-top {
+        display:flex; align-items:center; gap:6px; height:36px; padding:3px 4px 3px 9px;
+        border-bottom:1px solid var(--line-soft); flex:0 0 auto;
+    }
+    .card-num { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.05em; flex:0 0 auto; }
+    .card-title { min-width:0; max-width:calc(100% - 76px); flex:0 1 auto; padding:0; border:0; background:none; color:var(--text); font-size:11px; font-weight:650; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; }
+    .card-title:hover { color:var(--accent-2); }
+    .card-top .card-btn { flex:0 0 auto; margin-left:auto; }
+
+    .card-btn {
+        display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0;
+        border:1px solid var(--line); border-radius:7px; background:var(--surface-2); color:var(--sub);
+        flex:0 0 auto; cursor:pointer;
+        transition:background-color .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .card-btn .ic { width:15px; height:15px; }
+    .card-btn:hover { color:var(--text); border-color:#565b64; background:var(--hover); }
+    .card-btn.danger:hover { color:var(--danger); border-color:rgba(237,106,106,.42); background:var(--danger-soft); }
+    .card-btn.accent:hover { color:var(--accent-2); border-color:var(--accent); }
+    .card-btn.flip-btn:hover { color:var(--accent-2); border-color:var(--accent); }
+    .card-btn.flat { border-color:transparent; background:transparent; color:#565a63; }
+    .card-btn.flat:hover { color:var(--text); border-color:var(--line); background:rgba(255,255,255,.04); }
+    .card-btn.flat.danger:hover { color:var(--danger); border-color:rgba(237,106,106,.42); background:var(--danger-soft); }
+    .card-btn.flat.hover-bright:hover { color:#fff; border-color:transparent; background:transparent; }
+    .card-btn.flat.accent:hover { color:var(--accent-2); border-color:var(--accent); background:var(--surface-2); }
+
+    .card-body { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; }
+    .body-face { position:absolute; inset:0; display:flex; flex-direction:column; backface-visibility:hidden; -webkit-backface-visibility:hidden; transition:transform .28s ease, opacity .2s ease; }
+    .body-face.front { background:var(--inset); }
+    .body-face.back { background:rgba(26,27,30,.28); opacity:0; pointer-events:none; transform:rotateY(180deg); }
+    .card-body-inner { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .34s ease; }
+    .card.flipped .card-body-inner { transform:rotateY(180deg); }
+    .card.flipped .body-face.back { opacity:1; pointer-events:auto; }
+
+    .thumb-stage { position:relative; flex:1; display:flex; align-items:center; justify-content:center; min-height:0; padding:6px 10px 8px; }
+    .thumb-art { max-width:100%; max-height:100%; display:block; }
+    .thumb-refresh {
+        position:absolute; top:6px; right:6px; width:28px; height:28px; border-radius:7px;
+        border:1px solid transparent; background:transparent; color:#565a63;
+        display:grid; place-items:center; cursor:pointer;
+        transition:color .12s, border-color .12s, background-color .12s;
+    }
+    .thumb-refresh .ic { width:13px; height:13px; }
+    .thumb-refresh:hover { color:#fff; border-color:transparent; background:transparent; }
+    .thumb-empty { display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--muted); font-size:9px; }
+    .thumb-empty .ic { width:20px; height:20px; opacity:.5; }
+
+    .art-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; padding:5px 7px 3px; }
+    .art-scroll::-webkit-scrollbar { width:7px; }
+    .art-scroll::-webkit-scrollbar-thumb { background:#454850; border-radius:6px; }
+    .art-row { display:flex; align-items:center; gap:6px; min-height:29px; padding:2px 3px 2px 5px; border-radius:5px; color:var(--sub); }
+    .art-row:hover { background:rgba(255,255,255,.04); color:var(--text); }
+    .art-row .ic { width:13px; height:13px; color:var(--sub); opacity:.9; }
+    .art-name { min-width:0; flex:1; padding:0; border:0; background:none; color:inherit; font-size:10px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:grab; }
+    .art-name:hover { color:var(--accent-2); text-decoration:underline; text-underline-offset:2px; }
+    .art-unlink {
+        display:grid; place-items:center; width:26px; height:26px; padding:0;
+        border:1px solid var(--line); border-radius:6px; background:var(--surface-2);
+        color:var(--sub); opacity:1;
+        transition:color .12s, border-color .12s, background-color .12s;
+    }
+    .art-unlink:hover { color:var(--danger); border-color:rgba(237,106,106,.42); background:var(--danger-soft); }
+    .art-unlink .ic { width:12px; height:12px; }
+    .add-wrap { display:flex; justify-content:center; padding:6px 0 5px; }
+    .add-circle {
+        display:grid; place-items:center; width:30px; height:30px; border-radius:50%;
+        border:1px solid #34363b; background:var(--surface-2); color:#565a63;
+        transition:color .12s, border-color .12s, background-color .12s, box-shadow .12s, transform .12s;
+    }
+    .add-circle .ic { width:15px; height:15px; }
+    .add-circle:hover { color:var(--accent-2); border-color:var(--accent); background:var(--hover); box-shadow:0 0 0 3px var(--accent-soft); transform:translateY(-1px); }
+    .art-empty { padding:18px 10px 6px; text-align:center; color:var(--muted); font-size:10px; }
+
+    .card-bottom {
+        display:flex; align-items:center; justify-content:flex-end; gap:4px;
+        height:38px; padding:4px 8px; border-top:1px solid var(--line-soft); background:rgba(26,27,30,.28);
+        flex:0 0 auto; transition:background-color .12s ease;
+    }
+    .card.flipped .card-bottom { background:rgba(26,27,30,.42); }
+    .card-title { cursor:text; }
+    .art-row { cursor:grab; }
+    .art-row:active { cursor:grabbing; }
+
+    /* Live key: all reorder dragging is disabled */
+    .panel.live-on .card, .panel.live-on .card:active { cursor:default; }
+    .panel.live-on .art-row, .panel.live-on .art-row:active, .panel.live-on .art-name { cursor:pointer; }
+    .panel.live-on .art-row:hover { background:transparent; color:var(--sub); }
+
+    .thumb-board-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; min-height:27px; color:var(--muted); font-size:9.5px; }
+    .foot-right { margin-left:auto; }
+
+    /* side notes */
+    .notes { width:330px; max-width:740px; flex:1 1 280px; color:var(--sub); font-size:12px; line-height:1.55; }
+    .notes h1 { margin:0 0 4px; color:var(--text); font-size:14px; letter-spacing:.02em; }
+    .notes .sub { margin:0 0 14px; color:var(--muted); font-size:11px; }
+    .notes h2 { margin:18px 0 6px; color:var(--text); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+    .notes ul { margin:0; padding-left:16px; }
+    .notes li { margin:4px 0; }
+    .notes kbd { padding:1px 5px; border:1px solid var(--line); border-radius:4px; background:var(--surface); font:10px ui-monospace,monospace; color:var(--sub); }
+    .note-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+    .note-actions button { height:28px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--sub); font-size:11px; }
+    .note-actions button:hover, .note-actions button.on { color:var(--accent-2); border-color:var(--accent); background:var(--accent-soft); }
+    .legend { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    .legend div { display:flex; gap:7px; align-items:flex-start; }
+    .legend b { color:var(--text); font-weight:650; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-joystick" viewBox="0 0 24 24"><path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-keyframe" viewBox="0 0 24 24"><path d="M12 3 21 12l-9 9-9-9Z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-unlink" viewBox="0 0 24 24"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.72 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="m8 2 4 4"/><path d="m2 8 4 4"/><path d="m16 22-4-4"/><path d="m22 16-4-4"/></symbol>
+</svg>
+
+<div class="stage">
+    <div class="panel" id="panel">
+        <header class="topbar">
+            <div class="brand">SWITCHY <span class="x">✕</span> ITCHY</div>
+            <button class="publish"><svg class="ic"><use href="#i-upload"/></svg>Publish</button>
+        </header>
+        <main class="view">
+            <div class="page">
+                <div class="detail-nav">
+                    <button class="back-btn"><svg class="ic"><use href="#i-chevron-left"/></svg>WORKSPACE</button>
+                    <span class="detail-kicker">Switch · Published</span>
+                </div>
+                <div class="detail-title-row">
+                    <div class="detail-icon"><svg class="ic"><use href="#i-joystick"/></svg></div>
+                    <div class="detail-copy">
+                        <h1 class="detail-title">Switch</h1>
+                        <div class="detail-sub">
+                            <span>3 items</span><span>·</span><span>3 linked layers</span><span>·</span>
+                            <span class="pushed"><svg class="ic"><use href="#i-check"/></svg>Published</span>
+                        </div>
+                    </div>
+                    <div class="detail-actions">
+                        <button class="icon-btn" title="Select linked artwork"><svg class="ic"><use href="#i-cursor"/></svg></button>
+                        <button class="icon-btn" title="Show in Effect Controls"><svg class="ic"><use href="#i-panel"/></svg></button>
+                        <button class="icon-btn danger" title="Remove Switch"><svg class="ic"><use href="#i-trash"/></svg></button>
+                    </div>
+                </div>
+                <div class="detail-toolbar">
+                    <div class="segmented">
+                        <button class="active dropdown">Drop-down</button>
+                        <button>Slider</button>
+                    </div>
+                    <button class="btn"><svg class="ic"><use href="#i-plus"/></svg>Add item</button>
+                    <div class="switch-view-tools">
+                        <button class="icon-btn" id="liveBtn" title="Live key off · Ctrl+click tiles to key" aria-pressed="false"><svg class="ic"><use href="#i-keyframe"/></svg></button>
+                        <button class="icon-btn" title="Render thumbnails"><svg class="ic"><use href="#i-image"/></svg></button>
+                    </div>
+                </div>
+
+                <div class="board" id="board">
+                    <!-- Card 01: front -->
+                    <div class="card" data-name="Shape Layer 1">
+                        <div class="card-top">
+                            <span class="card-num">01</span>
+                            <button class="card-title" title="Click to rename">Shape Layer 1</button>
+                            <button class="card-btn flat danger" title="Remove item"><svg class="ic"><use href="#i-trash"/></svg></button>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-body-inner">
+                                <div class="body-face front">
+                                    <div class="thumb-stage">
+                                        <svg class="thumb-art" viewBox="0 0 200 108" preserveAspectRatio="xMidYMid meet" aria-label="Shape Layer 1 preview">
+                                            <rect width="200" height="108" fill="#1a1b1e"/>
+                                            <rect x="66" y="18" width="68" height="68" fill="#7790ef" stroke="#dd4122" stroke-width="10"/>
+                                        </svg>
+                                        <button class="thumb-refresh" title="Refresh this thumbnail"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                                    </div>
+                                </div>
+                                <div class="body-face back">
+                                    <div class="art-scroll">
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Shape Layer 1</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="add-wrap"><button class="add-circle" title="Add selected artwork"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-bottom">
+                            <button class="card-btn flat hover-bright" title="Select artwork in Timeline"><svg class="ic"><use href="#i-cursor"/></svg></button>
+                            <button class="card-btn flip-btn" title="Show artwork"><svg class="ic"><use href="#i-list"/></svg></button>
+                        </div>
+                    </div>
+
+                    <!-- Card 02: flipped (normal list) -->
+                    <div class="card flipped" data-name="Shape Layer 2">
+                        <div class="card-top">
+                            <span class="card-num">02</span>
+                            <button class="card-title" title="Click to rename">Shape Layer 2</button>
+                            <button class="card-btn flat danger" title="Remove item"><svg class="ic"><use href="#i-trash"/></svg></button>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-body-inner">
+                                <div class="body-face front">
+                                    <div class="thumb-stage">
+                                        <svg class="thumb-art" viewBox="0 0 200 108" preserveAspectRatio="xMidYMid meet" aria-label="Shape Layer 2 preview">
+                                            <rect width="200" height="108" fill="#1a1b1e"/>
+                                            <rect x="66" y="18" width="68" height="68" fill="#7aef77" stroke="#dd4122" stroke-width="10"/>
+                                        </svg>
+                                        <button class="thumb-refresh" title="Refresh this thumbnail"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                                    </div>
+                                </div>
+                                <div class="body-face back">
+                                    <div class="art-scroll">
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Torso</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Arm Left</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="add-wrap"><button class="add-circle" title="Add selected artwork"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-bottom">
+                            <button class="card-btn flat hover-bright" title="Select artwork in Timeline"><svg class="ic"><use href="#i-cursor"/></svg></button>
+                            <button class="card-btn flip-btn" title="Show thumbnail"><svg class="ic"><use href="#i-image"/></svg></button>
+                        </div>
+                    </div>
+
+                    <!-- Card 03: front -->
+                    <div class="card" data-name="Shape Layer 3">
+                        <div class="card-top">
+                            <span class="card-num">03</span>
+                            <button class="card-title" title="Click to rename">Shape Layer 3</button>
+                            <button class="card-btn flat danger" title="Remove item"><svg class="ic"><use href="#i-trash"/></svg></button>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-body-inner">
+                                <div class="body-face front">
+                                    <div class="thumb-stage">
+                                        <svg class="thumb-art" viewBox="0 0 200 108" preserveAspectRatio="xMidYMid meet" aria-label="Shape Layer 3 preview">
+                                            <rect width="200" height="108" fill="#1a1b1e"/>
+                                            <rect x="66" y="18" width="68" height="68" fill="#ffffff" stroke="#dd4122" stroke-width="10"/>
+                                        </svg>
+                                        <button class="thumb-refresh" title="Refresh this thumbnail"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                                    </div>
+                                </div>
+                                <div class="body-face back">
+                                    <div class="art-scroll">
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Shape Layer 3</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="add-wrap"><button class="add-circle" title="Add selected artwork"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-bottom">
+                            <button class="card-btn flat hover-bright" title="Select artwork in Timeline"><svg class="ic"><use href="#i-cursor"/></svg></button>
+                            <button class="card-btn flip-btn" title="Show artwork"><svg class="ic"><use href="#i-list"/></svg></button>
+                        </div>
+                    </div>
+
+                    <!-- Card 04: flipped with long list, scrolled to show + at bottom -->
+                    <div class="card flipped" data-name="Hair Variants" id="longCard">
+                        <div class="card-top">
+                            <span class="card-num">04</span>
+                            <button class="card-title" title="Click to rename">Hair Variants</button>
+                            <button class="card-btn flat danger" title="Remove item"><svg class="ic"><use href="#i-trash"/></svg></button>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-body-inner">
+                                <div class="body-face front">
+                                    <div class="thumb-stage">
+                                        <div class="thumb-empty"><svg class="ic"><use href="#i-image"/></svg><span>No preview</span></div>
+                                        <button class="thumb-refresh" title="Refresh this thumbnail"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                                    </div>
+                                </div>
+                                <div class="body-face back">
+                                    <div class="art-scroll" id="longScroll">
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Hair Front</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Hair Back</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Fringe Left</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Fringe Right</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Highlights</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="art-row"><svg class="ic"><use href="#i-layers"/></svg><button class="art-name">Shadow Shape</button><button class="art-unlink" title="Unlink from this item"><svg class="ic"><use href="#i-unlink"/></svg></button></div>
+                                        <div class="add-wrap"><button class="add-circle" title="Add selected artwork"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-bottom">
+                            <button class="card-btn flat hover-bright" title="Select artwork in Timeline"><svg class="ic"><use href="#i-cursor"/></svg></button>
+                            <button class="card-btn flip-btn" title="Show thumbnail"><svg class="ic"><use href="#i-image"/></svg></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="thumb-board-foot">
+                    <span class="foot-right" id="hint">Ctrl+click a tile to key at the playhead.</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <aside class="notes">
+        <h1>Card layout — mockup v2</h1>
+        <p class="sub">Static preview with working flip and Live key toggle. Production code is untouched.</p>
+
+        <h2>What changed</h2>
+        <ul>
+            <li><b>Top row is persistent:</b> number + click-to-rename title left, dim flat trash at right (brightens red with outline on hover).</li>
+            <li><b>Middle:</b> thumbnail with dim flat refresh icon overlaid top-right (hover just brightens the icon to white, no outline), or the artwork list.</li>
+            <li><b>Bottom row is persistent:</b> dim flat Select artwork icon (hover brightens to white, no outline) + the only always-visible boxed button, flip (list/image).</li>
+            <li><b>Title hitbox:</b> only the text itself edits on click; the rest of the top row is drag surface.</li>
+            <li><b>Artwork list:</b> layer and unlink icons stay clearly visible (unlink has a subtle box, turns red on hover); centred circular <b>+</b> sits right under the last entry; long lists scroll and the <b>+</b> stays at the end of the list.</li>
+            <li><b>No grip:</b> the entire card is draggable when Live key is off (buttons, title text and artwork rows keep their own gestures).</li>
+            <li><b>Live key on:</b> card and artwork reordering are disabled; the keyframe button turns yellow; Ctrl/Cmd+click keys.</li>
+        </ul>
+
+        <h2>Try it</h2>
+        <div class="note-actions">
+            <button id="widthBtn">Panel width: 740px</button>
+            <button id="liveNoteBtn">Toggle Live key</button>
+            <button id="scrollBtn">Show long-list bottom</button>
+        </div>
+        <p class="legend">
+            <span><b>Flip:</b> click the image/list button in any card's bottom row.</span>
+            <span><b>Long list:</b> card 04 is scrolled to the bottom, showing the + after the last artwork row.</span>
+            <span><b>Drag:</b> grab the card anywhere outside its controls while Live key is off.</span>
+        </p>
+    </aside>
+</div>
+
+<script>
+    (function () {
+        var panel = document.getElementById("panel");
+        var liveBtn = document.getElementById("liveBtn");
+        var hint = document.getElementById("hint");
+        var isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
+        var mod = isMac ? "Cmd" : "Ctrl";
+
+        function setLive(on) {
+            panel.classList.toggle("live-on", on);
+            liveBtn.classList.toggle("live-on", on);
+            liveBtn.setAttribute("aria-pressed", on ? "true" : "false");
+            liveBtn.title = on ? "Live key on: click tiles to key" : "Live key off: " + mod + "+click tiles to key";
+            hint.textContent = on ? "Live key is on · click a tile to key at the playhead." : mod + "+click a tile to key at the playhead.";
+        }
+        liveBtn.addEventListener("click", function () { setLive(!panel.classList.contains("live-on")); });
+        document.getElementById("liveNoteBtn").addEventListener("click", function () { setLive(!panel.classList.contains("live-on")); });
+
+        document.querySelectorAll(".flip-btn").forEach(function (btn) {
+            btn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var card = btn.closest(".card");
+                var flipped = card.classList.toggle("flipped");
+                btn.title = flipped ? "Show thumbnail" : "Show artwork";
+                var use = btn.querySelector("use");
+                use.setAttribute("href", flipped ? "#i-image" : "#i-list");
+                if (flipped && card.id === "longCard") {
+                    setTimeout(function () { var s = document.getElementById("longScroll"); if (s) s.scrollTop = s.scrollHeight; }, 30);
+                }
+            });
+        });
+
+        var widthBtn = document.getElementById("widthBtn");
+        widthBtn.addEventListener("click", function () {
+            var narrow = panel.classList.toggle("narrow");
+            widthBtn.textContent = "Panel width: " + (narrow ? "460px" : "740px");
+            widthBtn.classList.toggle("on", narrow);
+        });
+
+        function scrollLong() {
+            var s = document.getElementById("longScroll");
+            if (s) s.scrollTop = s.scrollHeight;
+        }
+        document.getElementById("scrollBtn").addEventListener("click", scrollLong);
+        setTimeout(scrollLong, 80);
+
+        // Title inline rename preview
+        document.querySelectorAll(".card-title").forEach(function (title) {
+            title.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (title.dataset.editing) return;
+                var old = title.textContent;
+                title.dataset.editing = "1";
+                var input = document.createElement("input");
+                input.value = old;
+                input.style.cssText = "width:100%;min-width:0;padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--inset);color:var(--text);font:inherit;font-size:11px;font-weight:650;outline:none;";
+                title.textContent = "";
+                title.appendChild(input);
+                input.focus(); input.select();
+                function done(commit) {
+                    if (!title.dataset.editing) return;
+                    delete title.dataset.editing;
+                    var next = input.value.trim();
+                    title.textContent = commit && next ? next : old;
+                }
+                input.addEventListener("keydown", function (ev) {
+                    if (ev.key === "Enter") { ev.preventDefault(); done(true); }
+                    else if (ev.key === "Escape") { ev.preventDefault(); done(false); }
+                });
+                input.addEventListener("blur", function () { done(true); });
+                input.addEventListener("click", function (ev) { ev.stopPropagation(); });
+            });
+        });
+    })();
+</script>
+</body>
+</html>

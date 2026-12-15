@@ -1,21 +1,27 @@
-# SwitchyItchy 3.1.1 (CEP)
+# SwitchyItchy 3.2.0 (CEP)
 
-SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.1.1
+SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.2.0
 continues the CEP (Common Extensibility Platform) rewrite of the ScriptUI panel
 `SwitchyItchy 2.9.1.jsx`, with the same Switch, Color, controller, registry,
 expression and Essential Graphics contracts.
 
-- **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP 11)
+- **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 11)
 - **Bundle:** `com.switchyitchy.cep`
-- **Built package:** `dist/SwitchyItchy-3.1.1.zxp`
+- **Built package:** `dist/SwitchyItchy-3.2.0.zxp`
 - **Compatibility marker:** metadata and expressions remain compatible with 2.9.1
 
-## What's new in 3.1.1
+## What's new in 3.2.0
 
-- One unified thumbnail-first Switch view. Each card has a fixed action row with
-  30px buttons; it flips to show its linked artwork list (select, drag to another
-  card, unlink, add selected layers, select artwork, remove item). The back
-  button sits where the details button was; delete is top-right on the back.
+- Revised card layout: persistent top row (number + click-to-rename title +
+  flat muted trash), flippable middle (thumbnail with top-right flat refresh, or
+  artwork list with centered circular **+** after the last entry), and a
+  persistent bottom row with a flat Select artwork icon and the only boxed
+  button, flip.
+- Flat icons stay dim at rest and brighten on hover; trash turns red with an
+  outline. Only the flip button keeps a visible button box.
+- No grip: drag the whole card to reorder while Live key is off (buttons, title
+  text and artwork rows keep their own gestures). Live key disables card and
+  artwork reordering, and a successful key flashes the card outline yellow.
 - Plain click does nothing. **Ctrl+click** (Windows) or **Cmd+click** (macOS)
   keys at the playhead. The keyframe toggle enables Live key mode, where a plain
   click keys; its icon turns yellow while active.
@@ -23,18 +29,18 @@ expression and Essential Graphics contracts.
   attached without re-rendering. Only tiles whose artwork changed need a render.
 - Artwork drag shows drop targets, a "Drop here" overlay, and an "Already in this
   item" state; Esc cancels the drag. The overlay stays upright on flipped cards.
-- Thumbnails are written to a fresh filename per render generation, and
-  switches with existing keyframes render every state correctly.
-- The toolbar item count and dashed empty-state boxes are removed; empty states
-  use a borderless layout, and preview rendering lives in the board footer.
+- Thumbnails use a fresh filename per render generation and switches with
+  existing keyframes render every state correctly.
+- Borderless empty states; the toolbar item count is removed and preview
+  rendering lives in the board footer.
 
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.1.1.zxp`, or:
+2. Install the signed package by double-clicking `dist/SwitchyItchy-3.2.0.zxp`, or:
 
    ```sh
-   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.1.1.zxp"
+   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.2.0.zxp"
    ```
 
 3. In After Effects, open **Window → Extensions → SwitchyItchy**.
@@ -64,9 +70,9 @@ it is absent).
 The script performs syntax checks, manifest validation, host/manifest version
 matching, staging, signing and signature verification. Output:
 
-- `dist/SwitchyItchy-3.1.1.zxp`
-- `dist/SwitchyItchy-3.1.1.sha256`
-- `dist/verify-3.1.1.txt`
+- `dist/SwitchyItchy-3.2.0.zxp`
+- `dist/SwitchyItchy-3.2.0.sha256`
+- `dist/verify-3.2.0.txt`
 - `dist/staging/SwitchyItchy/` (unsigned staged files)
 
 Certificate password is read from `certificate/p12-password.txt`, or from the
