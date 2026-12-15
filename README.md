@@ -12,6 +12,7 @@ Instead of digging through layers and effect properties, you get a clean set of 
 - **Essential Properties** lets you control published precomp layers in a read-only view.
 - **Publish** pushes eligible controls to Essential Graphics.
 - **Keying** lets you key controls at the playhead with Ctrl/Cmd+click or Live key.
+- **Thumbnail scale** lets you resize preview tiles from large cards to a compact list view.
 
 ## Install
 
@@ -30,7 +31,7 @@ defaults write com.adobe.CSXS.12 PlayerDebugMode 1
 On macOS, if double-clicking does not install the package, use Adobe's Unified Plugin Installer Agent:
 
 ```sh
-"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "/path/to/SwitchyItchy-3.4.8.zxp"
+"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "/path/to/SwitchyItchy-3.4.9.zxp"
 ```
 
 The same package works on both Windows and macOS.

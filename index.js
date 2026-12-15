@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.8";
-    var BUILD_ID = "3.4.8_cep_19";
+    var VERSION = "3.4.9";
+    var BUILD_ID = "3.4.9_cep_20";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -248,6 +248,7 @@
         thumbs: {},
         liveKey: false,
         thumbBusy: null,
+        thumbScale: 100,
         flipTimers: {},
         hoverCardKey: null,
         poll: null,
@@ -264,6 +265,8 @@
         App.targetId = localStorage.getItem("si.targetComp") || null;
         App.liveKey = localStorage.getItem("si.liveKey") === "1";
         App.updateDismissed = localStorage.getItem("si.updateDismissed") || null;
+        var storedThumbScale = parseInt(localStorage.getItem("si.thumbScale"), 10);
+        if (!isNaN(storedThumbScale)) App.thumbScale = clamp(storedThumbScale, 60, 140);
     } catch (e) {}
 
     function setConnection(kind, text, tip) {
@@ -799,6 +802,88 @@
     function thumbEntry(sw, item) {
         return thumbCache(sw).files[itemThumbKey(item)] || null;
     }
+    function currentThumbScale() {
+        var n = parseInt(App.thumbScale, 10);
+        return isNaN(n) ? 100 : clamp(n, 60, 140);
+    }
+    function thumbScaleMode(scale) {
+        if (scale < 80) return "list";
+        if (scale < 90) return "compact";
+        if (scale < 125) return "normal";
+        return "large";
+    }
+    function thumbScaleCardHeight(scale) {
+        if (scale < 90) return Math.round(172 + (scale - 80) * 1.3);
+        if (scale < 125) return Math.round(220 + (scale - 90) * 1.6);
+        return Math.round(278 + (scale - 125) * 2.4);
+    }
+    function thumbScaleLabel(scale) {
+        var mode = thumbScaleMode(scale);
+        return mode === "list" ? "List" : scale + "%";
+    }
+    function renderThumbScale() {
+        var scale = currentThumbScale(), mode = thumbScaleMode(scale), label = thumbScaleLabel(scale);
+        return '<div class="thumb-scale">' +
+            '<span class="scale-end" aria-hidden="true">' + icon("list") + "</span>" +
+            '<input id="thumbScale" class="thumb-scale-input" type="range" min="60" max="140" step="1" value="' + scale + '" aria-label="Thumbnail scale">' +
+            '<span class="scale-end" aria-hidden="true">' + icon("grid") + "</span>" +
+            '<span class="scale-value" id="thumbScaleValue">' + label + "</span>" +
+            "</div>";
+    }
+    function thumbFootHtml() {
+        var mode = thumbScaleMode(currentThumbScale()), hint = keyHintText();
+        if (mode === "list") hint = hint.replace("tile", "row");
+        return '<div class="thumb-board-foot">' + renderThumbScale() +
+            '<span class="thumb-hint">' + esc(hint) + "</span></div>";
+    }
+    function renderListArtworkRows(sw, item, index) {
+        var linked = item.linked || [], html = '<div class="thumb-list-art">';
+        if (!linked.length) {
+            html += '<div class="thumb-list-art-empty">No artwork layers linked yet.</div>';
+        } else {
+            for (var i = 0; i < linked.length; i++) {
+                html += '<div class="thumb-list-art-row">' + icon("layers") +
+                    '<button class="thumb-list-art-name" type="button" data-action="artwork-select" data-name="' + escAttr(sw.name) + '" data-layer-id="' + escAttr(linked[i].layerId) + '" data-tip="Select in Timeline">' + esc(linked[i].name) + "</button>" +
+                    '<button class="thumb-list-art-unlink" type="button" data-action="unlink-artwork" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" data-layer="' + escAttr(linked[i].layerId) + '" aria-label="Unlink layer" data-tip="Unlink from this Item">' + icon("unlink") + "</button>" +
+                    "</div>";
+            }
+        }
+        return html + "</div>";
+    }
+    function renderSwitchList(sw) {
+        var html = '<div class="thumb-list" id="switchBoard">';
+        for (var i = 0; i < sw.items.length; i++) {
+            var item = sw.items[i], key = sw.name + "\u0000" + i, expanded = !!App.expanded[key];
+            var thumb = thumbEntry(sw, item), linked = item.linked || [], num = (i + 1 < 10 ? "0" : "") + (i + 1);
+            var flipLabel = expanded ? "Hide artwork" : "Show artwork";
+            html += '<div class="thumb-list-item' + (expanded ? " expanded" : "") + '">' +
+                '<div class="thumb-list-row" data-action="thumb-key" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" tabindex="0" role="button" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(item.label) + ' at the playhead">' +
+                '<span class="list-num">' + num + "</span>" +
+                '<span class="list-thumb">' + (thumb ? thumbSvg(thumb, "list-thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") + "</span>" +
+                '<span class="list-copy"><span class="list-title">' + esc(item.label) + '</span><span class="list-meta">' + plural(linked.length, "artwork layer") + "</span></span>" +
+                '<span class="list-actions">' +
+                '<button class="card-btn flat" type="button" data-action="item-select" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
+                '<button class="card-btn flat" type="button" data-action="item-toggle" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" aria-label="' + escAttr(flipLabel) + '" aria-expanded="' + (expanded ? "true" : "false") + '" data-tip="' + escAttr(flipLabel) + '">' + icon(expanded ? "image" : "list") + "</button>" +
+                '<button class="card-btn danger" type="button" data-action="item-remove" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
+                "</span></div>" +
+                (expanded ? renderListArtworkRows(sw, item, i) : "") +
+                "</div>";
+        }
+        html += '<button class="thumb-list-add" type="button" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "<span>Add item</span></button>";
+        return html + "</div>";
+    }
+    function renderEssentialList(ctrl) {
+        var html = '<div class="thumb-list essential-thumb-list" id="switchBoard">';
+        for (var i = 0; i < ctrl.labels.length; i++) {
+            var thumb = essentialThumbEntry(ctrl, i), num = (i + 1 < 10 ? "0" : "") + (i + 1);
+            html += '<div class="thumb-list-row" data-action="essential-key" data-index="' + i + '" tabindex="0" role="button" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(ctrl.labels[i]) + ' at the playhead">' +
+                '<span class="list-num">' + num + "</span>" +
+                '<span class="list-thumb">' + (thumb ? thumbSvg(thumb, "list-thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") + "</span>" +
+                '<span class="list-copy"><span class="list-title">' + esc(ctrl.labels[i]) + '</span><span class="list-meta">Essential state</span></span>' +
+                "</div>";
+        }
+        return html + "</div>";
+    }
     function switchNeedsRender(sw) {
         for (var i = 0; i < sw.items.length; i++) {
             var item = sw.items[i];
@@ -922,14 +1007,15 @@
         return html;
     }
     function renderSwitchBoard(sw) {
-        var html = '<div class="thumb-board" id="switchBoard">';
+        var scale = currentThumbScale(), mode = thumbScaleMode(scale);
+        if (mode === "list") return renderSwitchList(sw) + thumbFootHtml();
+        var html = '<div class="thumb-board thumb-mode-' + mode + '" id="switchBoard" style="--thumb-h:' + thumbScaleCardHeight(scale) + 'px">';
         for (var i = 0; i < sw.items.length; i++) {
             html += renderSwitchCard(sw, sw.items[i], i, thumbEntry(sw, sw.items[i]));
         }
         html += '<div class="add-item-slot"><button class="add-item-circle" type="button" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '" aria-label="Add item" data-tip="Add item">' + icon("plus") + "</button></div>";
         html += "</div>";
-        html += '<div class="thumb-board-foot"><span class="thumb-hint">' + esc(keyHintText()) + "</span></div>";
-        return html;
+        return html + thumbFootHtml();
     }
     function renderSwitchPage(sw) {
         var type = sw.type === "slider" ? "slider" : "dropdown";
@@ -1040,10 +1126,15 @@
             '<button class="icon-btn live-key-btn' + (App.liveKey ? " active" : "") + '" type="button" data-action="toggle-live-key" aria-pressed="' + (App.liveKey ? "true" : "false") + '" aria-label="Live key" data-tip="' + escAttr(App.liveKey ? "Live key on: click tiles to key" : "Live key off: " + keyModLabel() + "+click tiles to key") + '">' + icon("keyframe") + "</button>" +
             '<button class="icon-btn thumb-render-btn' + (needsRender ? " needs-render" : "") + '" type="button" data-action="essential-thumb-render" data-name="' + escAttr(ctrl.name) + '" aria-label="Render thumbnails" data-tip="' + (needsRender ? "Render thumbnails" : "Refresh thumbnails") + '">' + icon("image") + "</button>" +
             "</div></div></div>";
-        html += '<div class="thumb-board" id="switchBoard">';
-        for (var i = 0; i < ctrl.labels.length; i++) html += renderEssentialCard(ctrl, i, essentialThumbEntry(ctrl, i));
-        html += "</div>";
-        html += '<div class="thumb-board-foot"><span class="thumb-hint">' + esc(keyHintText()) + "</span></div>";
+        var scale = currentThumbScale(), mode = thumbScaleMode(scale);
+        if (mode === "list") {
+            html += renderEssentialList(ctrl);
+        } else {
+            html += '<div class="thumb-board thumb-mode-' + mode + '" id="switchBoard" style="--thumb-h:' + thumbScaleCardHeight(scale) + 'px">';
+            for (var i = 0; i < ctrl.labels.length; i++) html += renderEssentialCard(ctrl, i, essentialThumbEntry(ctrl, i));
+            html += "</div>";
+        }
+        html += thumbFootHtml();
         html += "</div>";
         return html;
     }
@@ -3158,10 +3249,10 @@
                 if (App.modal) return;
                 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
                 if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select")) return;
-                var card = e.target.closest ? e.target.closest(".control-card, .switch-card[data-action], .essential-card[data-action]") : null;
+                var card = e.target.closest ? e.target.closest(".control-card, .switch-card[data-action], .essential-card[data-action], .thumb-list-row[data-action]") : null;
                 if (card) {
                     e.preventDefault();
-                    if (card.classList.contains("switch-card") || card.classList.contains("essential-card")) {
+                    if (card.classList.contains("switch-card") || card.classList.contains("essential-card") || card.classList.contains("thumb-list-row")) {
                         var keyHandler = ACTIONS[card.getAttribute("data-action")];
                         if (keyHandler) keyHandler(card, e);
                     } else {
@@ -3205,6 +3296,14 @@
         document.addEventListener("input", function (e) {
             var t = e.target;
             if (!t || !t.id) return;
+            if (t.id === "thumbScale") {
+                var scale = clamp(parseInt(t.value, 10) || 100, 60, 140);
+                App.thumbScale = scale;
+                try { localStorage.setItem("si.thumbScale", String(scale)); } catch (ignoreScale) {}
+                var scaleLabel = $("#thumbScaleValue");
+                if (scaleLabel) scaleLabel.textContent = thumbScaleLabel(scale);
+                return;
+            }
             if (t.id === "controlSearch") {
                 App.search = t.value;
                 var clear = $(".search-clear");
@@ -3228,6 +3327,12 @@
         document.addEventListener("change", function (e) {
             var t = e.target;
             if (!t || !t.id) return;
+            if (t.id === "thumbScale") {
+                App.thumbScale = clamp(parseInt(t.value, 10) || 100, 60, 140);
+                try { localStorage.setItem("si.thumbScale", String(App.thumbScale)); } catch (ignoreScale) {}
+                render({ preserveScroll: true });
+                return;
+            }
             if (t.id === "publishTarget") {
                 App.targetId = t.value;
                 try { localStorage.setItem("si.targetComp", t.value); } catch (err) {}
