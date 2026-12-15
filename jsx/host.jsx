@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.1.0 - CEP host
+ * SWITCHYITCHY 3.1.1 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.1.0";
+    var VERSION = "3.1.1";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.1.0_cep_6";
+    var BUILD_ID = "3.1.1_cep_7";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -2790,23 +2790,19 @@ var SI_HOST = (function () {
             app.endUndoGroup();
             try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
         }
-        // Best-effort cleanup of this Switch's older generations. Files still
-        // held open by the panel are left for a later render.
-        try {
-            var all = folder.getFiles(function (f) { return (f instanceof File) && f.name.indexOf(safe + "_") === 0; }) || [];
-            for (var c = 0; c < all.length; c++) {
-                var candidate = all[c], fileName = String(candidate.name);
-                if (only === null) {
+        // Only a full render knows every tile has been regenerated, so only then
+        // is it safe to remove older generations. A single-tile refresh may be
+        // using an old index while another cached tile still points at that file.
+        if (only === null) {
+            try {
+                var all = folder.getFiles(function (f) { return (f instanceof File) && f.name.indexOf(safe + "_") === 0; }) || [];
+                for (var c = 0; c < all.length; c++) {
+                    var candidate = all[c], fileName = String(candidate.name);
                     if (fileName.indexOf(safe + "_" + stamp + "_") === 0) continue;
                     try { candidate.remove(); } catch (ignoreOld) {}
-                } else {
-                    var tail = "_" + only + ".png";
-                    if (fileName.length < tail.length || fileName.substring(fileName.length - tail.length) !== tail) continue;
-                    if (fileName.indexOf(safe + "_" + stamp + "_") === 0) continue;
-                    try { candidate.remove(); } catch (ignoreOldOne) {}
                 }
-            }
-        } catch (ignoreCleanup) {}
+            } catch (ignoreCleanup) {}
+        }
         return SI_ok({
             files: files,
             signature: switchThumbSignature(comp, ctl.name, p.name, entry)

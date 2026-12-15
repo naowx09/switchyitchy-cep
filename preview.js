@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.1.0_cep_6";
+    var BUILD_ID = "3.1.1_cep_7";
     var rev = 1;
 
     function clone(v) { return JSON.parse(JSON.stringify(v)); }
@@ -155,7 +155,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.1.0",
+            version: "3.1.1",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
@@ -351,8 +351,27 @@
                 bump();
                 return ok({ message: "Moved artwork." });
             }
-            case "renderSwitchThumbnails":
-                return ok({ files: [], signature: "mock" });
+            case "renderSwitchThumbnails": {
+                sw = findSwitch(payload.name);
+                if (!sw) return fail("Switch not found.");
+                var onlyIdx = payload.index === undefined || payload.index === null ? null : Number(payload.index);
+                var mockFiles = [], mockColors = ["#339eff", "#5dd39e", "#f0b95c", "#ed6a6a", "#b48cff"];
+                for (i = 0; i < sw.items.length; i++) {
+                    if (onlyIdx !== null && i !== onlyIdx) continue;
+                    if (!(sw.items[i].linked || []).length) continue;
+                    var safeLabel = String(sw.items[i].label).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+                    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">' +
+                        '<rect width="320" height="180" fill="#1a1b1e"/>' +
+                        '<rect x="110" y="34" width="100" height="92" rx="8" fill="' + mockColors[i % mockColors.length] + '" stroke="#dd4122" stroke-width="8"/>' +
+                        '<text x="160" y="160" fill="#b5bac1" font-family="Arial, sans-serif" font-size="13" text-anchor="middle">' + safeLabel + "</text></svg>";
+                    mockFiles.push({
+                        index: i,
+                        path: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+                        crop: { x: 0, y: 0, w: 1920, h: 1080 }
+                    });
+                }
+                return ok({ files: mockFiles, signature: "mock" });
+            }
             case "renameItem": {
                 sw = findSwitch(payload.name);
                 if (!sw || !sw.items[payload.index]) return fail("Item not found.");

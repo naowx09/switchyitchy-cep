@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.1.0";
-    var BUILD_ID = "3.1.0_cep_6";
+    var VERSION = "3.1.1";
+    var BUILD_ID = "3.1.1_cep_7";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -225,7 +225,6 @@
         colorDrag: null,
         thumbs: {},
         liveKey: false,
-        tileSelected: null,
         thumbBusy: null,
         poll: null,
         targetId: null,
@@ -451,17 +450,21 @@
             '<div class="brand-rail"><i></i><i></i><i></i></div>';
         if (!comp) {
             return '<div class="splash">' + brand +
-                "<h2>Open a composition</h2><p>SwitchyItchy builds portable character controls inside the active After Effects composition.</p>" +
-                '<div class="splash-actions"><div class="no-comp">' + icon("monitor") +
-                "<strong>No active composition</strong><span>Open or select a composition in the Timeline, then refresh.</span></div>" +
-                '<button class="btn primary block" data-action="refresh-state">' + icon("refresh") + "Refresh</button></div>" +
+                '<div class="empty-hero">' +
+                '<span class="empty-orb">' + icon("monitor") + "</span>" +
+                "<h2>No active composition</h2>" +
+                "<p>SwitchyItchy builds portable character controls inside the active composition. Open or select one in After Effects, then refresh.</p>" +
+                '<div class="splash-actions"><button class="btn primary block" data-action="refresh-state">' + icon("refresh") + "Refresh</button></div>" +
+                "</div>" +
                 '<div class="splash-foot">After Effects ' + (HAS_PREVIEW ? "preview" : "connected") + "</div></div></div>";
         }
-        var inner = "<h2>No Master Control in “" + escapeHtml(comp.name) + "”</h2>" +
+        var inner = '<div class="empty-hero">' +
+            '<span class="empty-orb">' + icon("sliders") + "</span>" +
+            "<h2>No Master Control in “" + escapeHtml(comp.name) + "”</h2>" +
             "<p>Create a Master Control to begin.</p>" +
             '<div class="splash-actions">' +
             '<button class="btn primary block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
-            "</div>";
+            "</div></div>";
         return '<div class="splash">' + brand + inner + '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div></div>";
     }
 
@@ -737,26 +740,26 @@
     function thumbKey(name) {
         return (App.state && App.state.comp ? App.state.comp.id : "0") + "\u0000" + name;
     }
-    function thumbSignature(sw) {
-        var parts = [App.state && App.state.comp ? App.state.comp.id : "0", sw.name];
-        for (var i = 0; i < sw.items.length; i++) {
-            var linked = sw.items[i].linked || [], ids = [];
-            for (var j = 0; j < linked.length; j++) ids.push(String(linked[j].layerId));
-            ids.sort();
-            parts.push(ids.join(","));
-        }
-        return parts.join("|");
+    // Thumbnails belong to the artwork set inside an Item, not to its slot.
+    // Keying by content keeps previews attached through reorders and renames.
+    function itemThumbKey(item) {
+        var linked = item && item.linked ? item.linked : [], ids = [], j;
+        for (j = 0; j < linked.length; j++) ids.push(String(linked[j].layerId));
+        ids.sort();
+        return ids.join(",");
     }
     function thumbCache(sw) {
-        var key = thumbKey(sw.name), sig = thumbSignature(sw), entry = App.thumbs[key];
-        if (!entry || entry.sig !== sig) {
-            entry = { sig: sig, files: {} };
-            App.thumbs[key] = entry;
-        }
-        return entry;
+        var key = thumbKey(sw.name);
+        if (!App.thumbs[key]) App.thumbs[key] = { files: {} };
+        return App.thumbs[key];
+    }
+    function thumbEntry(sw, item) {
+        return thumbCache(sw).files[itemThumbKey(item)] || null;
     }
     function thumbUrl(path) {
-        var p = String(path || "").replace(/\\/g, "/");
+        var raw = String(path || "");
+        if (/^data:/i.test(raw)) return raw;
+        var p = raw.replace(/\\/g, "/");
         if (p.charAt(0) !== "/") p = "/" + p;
         return "file://" + encodeURI(p);
     }
@@ -776,27 +779,29 @@
     function renderSwitchCard(sw, item, index, thumb) {
         var key = sw.name + "\u0000" + index;
         var flipped = !!App.expanded[key];
-        var selected = App.tileSelected === key;
         var linked = item.linked || [], count = linked.length;
         var num = (index + 1 < 10 ? "0" : "") + (index + 1);
         var nameAttr = escAttr(sw.name), label = esc(item.label);
-        var html = '<div class="switch-card' + (flipped ? " flipped" : "") + (selected ? " selected" : "") + '" data-item-index="' + index + '" data-switch="' + nameAttr + '">' +
+        var html = '<div class="switch-card' + (flipped ? " flipped" : "") + '" data-item-index="' + index + '" data-switch="' + nameAttr + '">' +
             '<div class="switch-card-inner">';
 
         html += '<div class="switch-card-face front" data-action="thumb-key" data-name="' + nameAttr + '" data-index="' + index + '" role="button" tabindex="0" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(item.label) + ' at the playhead">' +
             '<span class="thumb-frame' + (thumb ? "" : " empty") + '">' +
             (thumb ? thumbSvg(thumb, "thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") +
             '<span class="thumb-number">' + num + "</span>" +
-            '<span class="thumb-grip" data-drag-handle data-kind="item" data-index="' + index + '" data-switch="' + nameAttr + '" role="button" aria-label="Reorder item" data-tip="Drag to reorder">' + icon("grip", "icon-grip") + "</span>" +
-            '<button class="thumb-refresh" type="button" data-action="thumb-refresh" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
             "</span>" +
             '<span class="thumb-caption">' +
             '<span class="thumb-copy">' +
             '<button class="thumb-name" type="button" data-action="inline-rename" data-rename-kind="item" data-name="' + nameAttr + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + label + "</button>" +
             '<span class="thumb-meta">' + (count ? plural(count, "layer") : "No artwork") + "</span>" +
             "</span>" +
-            '<button class="thumb-details" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Show artwork in ' + escAttr(item.label) + '" aria-expanded="' + (flipped ? "true" : "false") + '" data-tip="Show artwork">' + icon("list") + "</button>" +
-            "</span></div>";
+            "</span>" +
+            '<div class="card-action-row" data-action="noop">' +
+            '<button class="card-action-btn grip-btn" type="button" data-action="noop" data-drag-handle data-kind="item" data-index="' + index + '" data-switch="' + nameAttr + '" aria-label="Reorder item" data-tip="Drag to reorder">' + icon("grip", "icon-grip") + "</button>" +
+            '<span class="card-action-spacer"></span>' +
+            '<button class="card-action-btn thumb-refresh" type="button" data-action="thumb-refresh" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
+            '<button class="card-action-btn thumb-details" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Show artwork in ' + escAttr(item.label) + '" aria-expanded="' + (flipped ? "true" : "false") + '" data-tip="Show artwork">' + icon("list") + "</button>" +
+            "</div></div>";
 
         html += '<div class="switch-card-face back" aria-hidden="' + (flipped ? "false" : "true") + '">' +
             '<div class="card-back-head">' +
@@ -805,7 +810,7 @@
             '<button class="thumb-name" type="button" data-action="inline-rename" data-rename-kind="item" data-name="' + nameAttr + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + label + "</button>" +
             '<span class="thumb-meta">' + (count ? plural(count, "linked layer") : "No artwork linked") + "</span>" +
             "</span>" +
-            '<button class="icon-btn card-flip-back" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Back to thumbnail" data-tip="Back to thumbnail">' + icon("chevron-left") + "</button>" +
+            '<button class="card-action-btn danger card-delete-btn" type="button" data-action="item-remove" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
             "</div>" +
             '<div class="card-back-body">';
         if (count) {
@@ -822,33 +827,40 @@
             html += '<div class="art-empty">No artwork layers are linked to this Item yet.</div>';
         }
         html += "</div>" +
-            '<div class="card-back-foot">' +
+            '<div class="card-action-row back-actions" data-action="noop">' +
             '<button class="add-art-circle" type="button" data-action="item-add-artwork" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Add selected artwork" data-tip="Add selected artwork">' + icon("plus") + "</button>" +
-            '<span class="card-back-spacer"></span>' +
-            '<button class="icon-btn" type="button" data-action="item-select" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
-            '<button class="icon-btn danger" type="button" data-action="item-remove" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
+            '<span class="card-action-spacer"></span>' +
+            '<button class="card-action-btn" type="button" data-action="item-select" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
+            '<button class="card-action-btn card-flip-back" type="button" data-action="item-toggle" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Back to thumbnail" data-tip="Back to thumbnail">' + icon("image") + "</button>" +
             "</div></div>";
+        html += "</div>";
 
+        // The overlay is a sibling of the rotating inner wrapper so the flipped
+        // back face never mirrors its text.
         html += '<div class="art-drop-overlay" aria-hidden="true">' +
             '<span class="art-drop-chip yes">' + icon("corner-down-right") + "<span>Drop here → " + num + " · " + label + "</span></span>" +
             '<span class="art-drop-chip no">' + icon("check") + "<span>Already in this item</span></span>" +
-            "</div></div></div>";
+            "</div>";
+        html += "</div>";
         return html;
     }
     function renderSwitchBoard(sw) {
-        var entry = thumbCache(sw), any = false;
+        var any = false;
         var html = '<div class="thumb-board" id="switchBoard">';
         for (var i = 0; i < sw.items.length; i++) {
-            var thumb = entry.files[i];
+            var thumb = thumbEntry(sw, sw.items[i]);
             if (thumb) any = true;
             html += renderSwitchCard(sw, sw.items[i], i, thumb);
         }
         html += "</div>";
+        html += '<div class="thumb-board-foot">';
         if (!any) {
-            html += '<div class="thumb-empty-state"><span>No thumbnails yet.</span>' +
-                '<button class="btn small primary" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '">' + icon("image") + "Render thumbnails</button></div>";
+            html += '<span class="thumb-empty-copy">' + icon("image") + "Previews not rendered yet.</span>" +
+                '<button class="btn small primary" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '">' + icon("image") + "Render thumbnails</button>";
+        } else {
+            html += '<span class="thumb-hint">' + esc(keyHintText()) + "</span>";
         }
-        html += '<div class="thumb-board-foot"><span>' + esc(keyHintText()) + "</span></div>";
+        html += "</div>";
         return html;
     }
     function renderSwitchPage(sw) {
@@ -876,7 +888,6 @@
             '<button type="button" class="' + (type === "slider" ? "active slider" : "") + '" data-action="switch-type" data-type="slider" data-name="' + escAttr(sw.name) + '">Slider</button>' +
             "</div>" +
             '<button class="btn small" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "Add item</button>" +
-            '<span class="item-count">' + plural(sw.items.length, "item") + "</span>" +
             '<div class="switch-view-tools">' +
             '<button class="icon-btn live-key-btn' + (App.liveKey ? " active" : "") + '" type="button" data-action="toggle-live-key" aria-pressed="' + (App.liveKey ? "true" : "false") + '" aria-label="Live key" data-tip="' + escAttr(App.liveKey ? "Live key on: click tiles to key" : "Live key off: " + keyModLabel() + "+click tiles to key") + '">' + icon("keyframe") + "</button>" +
             '<button class="icon-btn" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '" aria-label="Render thumbnails" data-tip="Render thumbnails">' + icon("image") + "</button>" +
@@ -1894,7 +1905,6 @@
         App.detail = name;
         App.dirtyColor = false;
         App.expanded = {};
-        App.tileSelected = null;
         render({ preserveScroll: false });
     }
     function openSwitchRename(name) {
@@ -2101,7 +2111,13 @@
         App.thumbBusy = null;
         if (res.ok) {
             var entry = thumbCache(sw), files = (res.res && res.res.files) || [];
-            for (var i = 0; i < files.length; i++) entry.files[files[i].index] = { path: files[i].path, crop: files[i].crop || null };
+            var single = index !== undefined && index !== null && !isNaN(index);
+            if (!single) entry.files = {};
+            for (var i = 0; i < files.length; i++) {
+                var item = sw.items[files[i].index];
+                if (!item) continue;
+                entry.files[itemThumbKey(item)] = { path: files[i].path, crop: files[i].crop || null };
+            }
             render({ preserveScroll: true });
         } else {
             toast("error", res.error || "Could not render thumbnails.");
@@ -2130,17 +2146,14 @@
         },
         "thumb-render": function (el) { renderThumbnails(el.getAttribute("data-name")); },
         "thumb-refresh": function (el) { renderThumbnails(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10)); },
+        "noop": function () {},
         "thumb-key": async function (el, e) {
+            if (e && e.target && e.target.closest && e.target.closest("[data-drag-handle]")) return;
             var name = el.getAttribute("data-name");
             var index = parseInt(el.getAttribute("data-index"), 10);
             var ev = e || {};
             var modified = IS_MAC ? !!ev.metaKey : !!ev.ctrlKey;
-            if (!App.liveKey && !modified) {
-                var key = name + "\u0000" + index;
-                App.tileSelected = App.tileSelected === key ? null : key;
-                render({ preserveScroll: true });
-                return;
-            }
+            if (!App.liveKey && !modified) return;
             var res = await perform("keySwitch", { name: name, index: index }, { quiet: true, silent: true });
             if (res.ok) toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
             else if (res.error) toast("error", res.error);
@@ -2184,7 +2197,6 @@
             App.detail = null;
             App.dirtyColor = false;
             App.expanded = {};
-            App.tileSelected = null;
             render({ preserveScroll: false });
         },
         "switch-menu": function (el) { openSwitchMenu(el, el.getAttribute("data-name")); },
@@ -2693,7 +2705,6 @@
                     to: to
                 }, { silent: true, quiet: true });
                 App.expanded = {};
-                App.tileSelected = null;
                 if (itemRes.ok) render({ preserveScroll: true });
                 else if (itemRes.error) toast("error", itemRes.error);
             }
@@ -2821,6 +2832,7 @@
             if (e.key === "Enter" || e.key === " ") {
                 if (App.modal) return;
                 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+                if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select")) return;
                 var card = e.target.closest ? e.target.closest(".control-card, .switch-card-face.front[data-action]") : null;
                 if (card) {
                     e.preventDefault();
