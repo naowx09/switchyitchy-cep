@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.6";
-    var BUILD_ID = "3.4.6_cep_17";
+    var VERSION = "3.4.7";
+    var BUILD_ID = "3.4.7_cep_18";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -804,7 +804,7 @@
             loadedFlashTimer = null;
             var current = document.querySelector(".controller-row .controller-card");
             if (current) current.classList.remove("loaded-flash");
-        }, 1250);
+        }, 900);
     }
     function keyModLabel() { return IS_MAC ? "Cmd" : "Ctrl"; }
     function keyHintText() {
