@@ -1,0 +1,2866 @@
+(function () {
+    "use strict";
+
+    var VERSION = "3.0.0";
+    var BUILD_ID = "3.0.0_cep_5";
+    var $ = function (sel, root) { return (root || document).querySelector(sel); };
+    var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+    var ICONS = {
+        grip: '<circle cx="9" cy="5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="5" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="19" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="19" r="1.3" fill="currentColor" stroke="none"/>',
+        sliders: '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/>',
+        palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2-1.5 3-3 3h-2a2 2 0 0 0-1 3.7c.3.4.3.9 0 1.3-.6 1-2 2-4 2Z"/><circle cx="7.5" cy="10.5" r=".8"/><circle cx="12" cy="7.5" r=".8"/><circle cx="16.5" cy="10.5" r=".8"/>',
+        upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>',
+        plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+        minus: '<path d="M5 12h14"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+        refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+        settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
+        more: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+        'chevron-left': '<path d="m15 18-6-6 6-6"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+        'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+        'corner-down-right': '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+        'joystick': '<path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/>',
+        'settings-2': '<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+        'list': '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+        'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+        'chevron-up': '<path d="m18 15-6-6-6 6"/>',
+        cursor: '<path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/>',
+        panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>',
+        pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+        trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/>',
+        check: '<path d="m20 6-11 11-5-5"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+        unlink: '<path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.72 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="m8 2 4 4"/><path d="m2 8 4 4"/><path d="m16 22-4-4"/><path d="m22 16-4-4"/>',
+        layers: '<path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+        merge: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+        droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 4 12 2c-.5 2-2 4-4 5.5S5 13 5 15a7 7 0 0 0 7 7Z"/>',
+        alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/>',
+        monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/>',
+        copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+        'arrow-up': '<path d="m18 15-6-6-6 6"/>',
+        'arrow-down': '<path d="m6 9 6 6 6-6"/>',
+        lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
+        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="m5 3 .8 2.2L8 6l-2.2.8L5 9l-.8-2.2L2 6l2.2-.8Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8Z"/>',
+        eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+        reorder: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>'
+    };
+    function icon(name, cls) {
+        return '<svg class="icon ' + (cls || "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
+    }
+
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? "" : value)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    function escapeAttr(value) { return escapeHtml(value); }
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+    function pad2(n) { return (n < 16 ? "0" : "") + n.toString(16); }
+    function rgbToHex(rgb) {
+        return "#" + pad2(clamp(Math.round(rgb[0] * 255), 0, 255)) +
+            pad2(clamp(Math.round(rgb[1] * 255), 0, 255)) +
+            pad2(clamp(Math.round(rgb[2] * 255), 0, 255));
+    }
+    function hexToRgb(hex) {
+        var m = String(hex || "").replace(/^#/, "");
+        if (!/^[0-9a-fA-F]{6}$/.test(m)) return null;
+        return [parseInt(m.substr(0, 2), 16) / 255, parseInt(m.substr(2, 2), 16) / 255, parseInt(m.substr(4, 2), 16) / 255];
+    }
+    function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, h = 0;
+        if (d) {
+            if (max === r) h = ((g - b) / d) % 6;
+            else if (max === g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h *= 60;
+            if (h < 0) h += 360;
+        }
+        return { h: h, s: max ? d / max : 0, v: max };
+    }
+    function hsvToRgb(h, s, v) {
+        var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+    }
+    function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+    function safeText(v) { return String(v === null || v === undefined ? "" : v); }
+
+    /* ---------------- Pixel wordmark ---------------- */
+    var GLYPHS = {
+        S: ["1111", "1000", "1000", "1111", "0001", "0001", "1111"],
+        W: ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
+        I: ["111", "010", "010", "010", "010", "010", "111"],
+        T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+        C: ["1111", "1000", "1000", "1000", "1000", "1000", "1111"],
+        H: ["1001", "1001", "1001", "1111", "1001", "1001", "1001"],
+        Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+        X: ["10001", "01010", "00100", "01010", "10001", "00000", "00000"]
+    };
+    function pixelWordSVG(cell, opts) {
+        opts = opts || {};
+        var gap = opts.gap === undefined ? cell : opts.gap;
+        var sep = opts.sep === undefined ? cell * 3 : opts.sep;
+        var shadow = opts.shadow === true;
+        var words = [
+            { text: "SWITCHY", color: "#339eff" },
+            { text: "X", color: "#6bdcff" },
+            { text: "ITCHY", color: "#339eff" }
+        ];
+        var rects = [], x = 0, y = 0, maxX = 0, i, w, r, c, rows, cols, word, char, color, off;
+        function draw(wordText, colorValue, offset) {
+            for (w = 0; w < wordText.length; w++) {
+                char = wordText.charAt(w);
+                rows = GLYPHS[char];
+                if (!rows) continue;
+                cols = rows[0].length;
+                if (shadow) {
+                    for (r = 0; r < rows.length; r++) {
+                        for (c = 0; c < cols; c++) {
+                            if (rows[r].charAt(c) === "1") {
+                                rects.push('<rect x="' + (x + c * cell + offset) + '" y="' + (y + r * cell + offset) + '" width="' + Math.max(1, cell - 1) + '" height="' + Math.max(1, cell - 1) + '" fill="#0d1a26"/>');
+                            }
+                        }
+                    }
+                }
+                for (r = 0; r < rows.length; r++) {
+                    for (c = 0; c < cols; c++) {
+                        if (rows[r].charAt(c) === "1") {
+                            rects.push('<rect x="' + (x + c * cell) + '" y="' + (y + r * cell) + '" width="' + Math.max(1, cell - 1) + '" height="' + Math.max(1, cell - 1) + '" fill="' + colorValue + '"/>');
+                        }
+                    }
+                }
+                x += cols * cell + gap;
+            }
+            maxX = Math.max(maxX, x - gap);
+        }
+        for (i = 0; i < words.length; i++) {
+            if (i > 0) x += sep;
+            word = words[i];
+            draw(word.text, word.color, shadow ? Math.max(1, Math.round(cell / 2)) : 0);
+        }
+        var width = maxX + (shadow ? 1 : 0), height = 7 * cell + (shadow ? 1 : 0);
+        return '<svg class="pixel-word ' + (opts.className || "") + '" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" aria-hidden="true">' + rects.join("") + "</svg>";
+    }
+
+    /* ---------------- Bridge ---------------- */
+    var CS = null;
+    try { if (typeof CSInterface !== "undefined") CS = new CSInterface(); } catch (e) { CS = null; }
+    var HAS_PREVIEW = !!(window.SI_PREVIEW && window.SI_PREVIEW.enabled);
+    function evalHost(code, timeout) {
+        timeout = timeout || 20000;
+        if (HAS_PREVIEW) return window.SI_PREVIEW.evalScript(code);
+        if (!CS) return Promise.reject(new Error("The CEP bridge is unavailable. Reopen the panel."));
+        return new Promise(function (resolve, reject) {
+            var done = false;
+            var timer = setTimeout(function () {
+                if (done) return;
+                done = true;
+                reject(new Error("After Effects did not respond. Try reopening the panel."));
+            }, timeout);
+            try {
+                CS.evalScript(code, function (result) {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    resolve(result);
+                });
+            } catch (e) {
+                done = true;
+                clearTimeout(timer);
+                reject(e);
+            }
+        });
+    }
+    function parseHost(raw, label) {
+        if (!raw || raw === "EvalScript error." || raw === "undefined") {
+            throw new Error("After Effects returned no data" + (label ? " for " + label : "") + ".");
+        }
+        try { return JSON.parse(raw); }
+        catch (e) {
+            if (String(raw).indexOf("Error") === 0) throw new Error(String(raw));
+            throw new Error("Unexpected response from After Effects.");
+        }
+    }
+    function hostCall(script, timeout, label) {
+        return evalHost(script, timeout).then(function (raw) { return parseHost(raw, label); });
+    }
+    function hostDispatch(action, payload) {
+        var encoded = encodeURIComponent(JSON.stringify(payload || {}));
+        return hostCall("SI_dispatch(" + JSON.stringify(action) + ", " + JSON.stringify(encoded) + ")", 45000, action);
+    }
+
+    /* ---------------- App ---------------- */
+    var App = {
+        state: null,
+        page: "workspace",
+        detail: null,
+        search: "",
+        expanded: {},
+        busy: 0,
+        modal: null,
+        menu: null,
+        tooltipTimer: null,
+        pollTimer: null,
+        lastSig: null,
+        lastHtml: null,
+        busyTimer: null,
+        inlineEditing: false,
+        colorDrag: null,
+        thumbs: {},
+        switchView: "list",
+        thumbBusy: null,
+        poll: null,
+        targetId: null,
+        dirtyColor: false,
+        addContext: null,
+        booted: false,
+        fatal: null,
+        connection: "connecting",
+        pendingFocus: null
+    };
+
+    try {
+        App.targetId = localStorage.getItem("si.targetComp") || null;
+    } catch (e) {}
+
+    function setConnection(kind, text, tip) {
+        App.connection = kind;
+        var pill = $("#statusPill");
+        if (!pill) return;
+        pill.className = "status-pill " + (kind === "ok" ? "ok" : kind === "warn" ? "warn" : kind === "bad" ? "bad" : "");
+        pill.setAttribute("data-tip", tip || text || "");
+        var label = $("#statusText");
+        if (label) label.textContent = text || "";
+    }
+    function updateConnectionFromState() {
+        if (App.fatal) { setConnection("bad", "Offline", App.fatal); return; }
+        if (!App.state || !App.state.comp) {
+            setConnection("warn", "No comp", "Open a composition in After Effects.");
+        } else if (!App.state.controller) {
+            setConnection("warn", "No master", "This composition has no SwitchyItchy Master Control yet.");
+        } else {
+            setConnection("ok", "Live", "Connected to “" + App.state.controller.name + "”.");
+        }
+    }
+    function setBusy(delta) {
+        if (delta === undefined) delta = 1;
+        App.busy = Math.max(0, App.busy + delta);
+        var progress = $("#progress");
+        if (!progress) return;
+        document.body.classList.toggle("busy", App.busy > 0);
+        if (App.busy > 0) {
+            if (App.busyTimer) return;
+            App.busyTimer = setTimeout(function () {
+                App.busyTimer = null;
+                if (App.busy > 0) progress.hidden = false;
+            }, 220);
+        } else {
+            clearTimeout(App.busyTimer);
+            App.busyTimer = null;
+            progress.hidden = true;
+        }
+    }
+    function toast(kind, message, timeout) {
+        if (!message) return;
+        var host = $("#toastHost");
+        if (!host) return;
+        var el = document.createElement("div");
+        el.className = "toast " + kind;
+        el.innerHTML = icon(kind === "error" ? "alert" : kind === "success" ? "check" : "info") +
+            '<span class="toast-message">' + escapeHtml(message) + "</span>";
+        host.appendChild(el);
+        while (host.children.length > 3) host.removeChild(host.firstChild);
+        var remove = function () {
+            if (!el.parentNode) return;
+            el.classList.add("out");
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 170);
+        };
+        el.addEventListener("click", remove);
+        setTimeout(remove, timeout || (kind === "error" ? 6200 : 3600));
+    }
+
+    function applyState(state, opts) {
+        opts = opts || {};
+        if (!state || state.ok === false) {
+            throw new Error((state && state.error) || "After Effects returned no state.");
+        }
+        if (state.buildId && state.buildId !== BUILD_ID) {
+            toast("error", "Panel and host versions do not match. Reinstall SwitchyItchy.", 9000);
+        }
+        App.state = state;
+        if (state.controller && state.controller.id) {
+            try { localStorage.setItem("si.controller", state.controller.id); } catch (e) {}
+        }
+        if (state.targets && App.targetId) {
+            var found = false;
+            for (var i = 0; i < state.targets.length; i++) if (String(state.targets[i].id) === String(App.targetId)) found = true;
+            if (!found) App.targetId = null;
+        }
+        if (!App.targetId && state.comp) App.targetId = String(state.comp.id);
+        if (state.controller) {
+            if (App.page === "switch") {
+                var match = null;
+                for (var s = 0; s < state.switches.length; s++) if (state.switches[s].name === App.detail) match = state.switches[s];
+                if (!match) { App.page = "workspace"; App.detail = null; }
+            } else if (App.page === "color") {
+                var cm = null;
+                for (var c = 0; c < state.colors.length; c++) if (state.colors[c].name === App.detail) cm = state.colors[c];
+                if (!cm) { App.page = "workspace"; App.detail = null; }
+            }
+        } else {
+            App.page = "workspace";
+            App.detail = null;
+        }
+        updateConnectionFromState();
+    }
+
+    async function boot() {
+        App.fatal = null;
+        setConnection("connecting", "Connecting", "Connecting to After Effects…");
+        try {
+            var prefer = "";
+            try { prefer = localStorage.getItem("si.controller") || ""; } catch (e) {}
+            var raw = await evalHost("SI_boot(" + JSON.stringify(prefer) + ")", 20000);
+            applyState(parseHost(raw, "startup"));
+            App.booted = true;
+            render();
+            startPolling();
+            setTimeout(pollOnce, 600);
+        } catch (e) {
+            App.fatal = e.message || String(e);
+            App.booted = true;
+            setConnection("bad", "Error", App.fatal);
+            render();
+        }
+    }
+
+    async function refreshState(opts) {
+        opts = opts || {};
+        if (!App.booted) return;
+        try {
+            var raw = await hostCall("SI_state()", 30000, "state");
+            applyState(raw, opts);
+            App.fatal = null;
+            if (opts.silent !== true) render({ preserveScroll: opts.preserveScroll !== false });
+            else updateConnectionFromState();
+        } catch (e) {
+            App.fatal = e.message || String(e);
+            updateConnectionFromState();
+            if (!opts.quiet) toast("error", App.fatal);
+            render();
+        }
+    }
+
+    function render(opts) {
+        opts = opts || {};
+        document.body.classList.toggle("publish-focus", App.page === "publish" && !App.fatal && App.booted);
+        renderChrome();
+        var view = $("#view");
+        if (!view) return;
+        var previousScroll = view.scrollTop;
+        if (!App.booted) {
+            view.innerHTML = '<div class="splash"><div class="splash-brand">' + pixelWordSVG(5, { shadow: true }) + '<p>Loading SwitchyItchy…</p></div></div>';
+            App.lastHtml = null;
+            return;
+        }
+        if (App.fatal) {
+            view.innerHTML = renderFatal();
+            App.lastHtml = null;
+            return;
+        }
+        if (!App.state || !App.state.comp || !App.state.controller) {
+            view.innerHTML = renderSplash();
+            App.lastHtml = null;
+            return;
+        }
+        var html;
+        if (App.page === "switch") {
+            var sw = findSwitch(App.detail);
+            if (!sw) { App.page = "workspace"; App.detail = null; html = renderWorkspace(); }
+            else html = renderSwitchPage(sw);
+        } else if (App.page === "color") {
+            var co = findColor(App.detail);
+            if (!co) { App.page = "workspace"; App.detail = null; html = renderWorkspace(); }
+            else html = renderColorPage(co);
+        } else if (App.page === "publish") {
+            html = renderPublishPage();
+        } else {
+            html = renderWorkspace();
+        }
+        if (App.lastHtml !== html) {
+            view.innerHTML = html;
+            App.lastHtml = html;
+        }
+        if (opts.scrollTop !== undefined && opts.scrollTop !== null) view.scrollTop = opts.scrollTop;
+        else if (opts.preserveScroll) view.scrollTop = previousScroll;
+        else view.scrollTop = 0;
+        applySearchFilter();
+        if (App.pendingFocus) {
+            var focusEl = $(App.pendingFocus);
+            App.pendingFocus = null;
+            if (focusEl) try { focusEl.focus(); } catch (e) {}
+        }
+    }
+
+    function renderChrome() {
+        var brand = $("#brand");
+        if (brand && !brand.getAttribute("data-built")) {
+            brand.innerHTML = '<span class="brand-mark">' + pixelWordSVG(3, { gap: 3, sep: 7 }) + "</span>";
+            brand.setAttribute("data-built", "1");
+        }
+        var publish = $("#publishBtn");
+        if (publish) {
+            if (!publish.getAttribute("data-built")) {
+                publish.innerHTML = icon("upload") + "<span>Publish</span>";
+                publish.setAttribute("data-built", "1");
+            }
+            publish.hidden = !(App.state && App.state.controller);
+        }
+        updateConnectionFromState();
+    }
+
+    function renderFatal() {
+        return '<div class="splash"><div class="splash-brand">' + pixelWordSVG(5, { shadow: true }) +
+            "<h2>Could not connect to After Effects</h2><p>" + escapeHtml(App.fatal) + "</p>" +
+            '<div class="splash-actions"><button class="btn primary block" data-action="retry-boot">' + icon("refresh") + "Try again</button></div></div></div>";
+    }
+
+    function renderSplash() {
+        var comp = App.state && App.state.comp;
+        var controllerList = App.state && App.state.controllers ? App.state.controllers : [];
+        var brand = '<div class="splash-brand">' + pixelWordSVG(5, { shadow: true, className: "splash-word" }) +
+            '<div class="brand-rail"><i></i><i></i><i></i></div>';
+        if (!comp) {
+            return '<div class="splash">' + brand +
+                "<h2>Open a composition</h2><p>SwitchyItchy builds portable character controls inside the active After Effects composition.</p>" +
+                '<div class="splash-actions"><div class="no-comp">' + icon("monitor") +
+                "<strong>No active composition</strong><span>Open or select a composition in the Timeline, then refresh.</span></div>" +
+                '<button class="btn primary block" data-action="refresh-state">' + icon("refresh") + "Refresh</button></div>" +
+                '<div class="splash-foot">After Effects ' + (HAS_PREVIEW ? "preview" : "connected") + "</div></div></div>";
+        }
+        var inner = "<h2>No Master Control in “" + escapeHtml(comp.name) + "”</h2>" +
+            "<p>Create a Master Control to begin.</p>" +
+            '<div class="splash-actions">' +
+            '<button class="btn primary block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
+            "</div>";
+        return '<div class="splash">' + brand + inner + '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div></div>";
+    }
+
+    /* ---------------- Workspace ---------------- */
+    function findSwitch(name) {
+        if (!App.state) return null;
+        for (var i = 0; i < App.state.switches.length; i++) if (App.state.switches[i].name === name) return App.state.switches[i];
+        return null;
+    }
+    function findColor(name) {
+        if (!App.state) return null;
+        for (var i = 0; i < App.state.colors.length; i++) if (App.state.colors[i].name === name) return App.state.colors[i];
+        return null;
+    }
+    function findControl(name) {
+        if (!App.state) return null;
+        for (var i = 0; i < App.state.controls.length; i++) if (App.state.controls[i].name === name) return App.state.controls[i];
+        return null;
+    }
+
+    function renderWorkspace() {
+        var s = App.state, ctl = s.controller;
+        var controls = s.controls || [];
+        var html = '<div class="page">';
+        html += renderControllerCard(ctl);
+        html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
+            '<div class="section-tools">' +
+            '<div class="search-wrap">' + icon("search") +
+            '<input id="controlSearch" class="search-input" type="search" placeholder="Search controls" aria-label="Search controls" value="' + escapeAttr(App.search) + '">' +
+            '<button class="icon-btn search-clear" data-action="clear-search" aria-label="Clear search"' + (App.search ? "" : " hidden") + ">" + icon("x") + "</button>" +
+            "</div>" +
+            "</div></div>";
+        if (!controls.length) {
+            html += '<div class="empty-inline">' + icon("sliders") +
+                "<strong>No controls yet</strong><span>Add a Switch to group artwork, or a Color to link fills and strokes.</span>" +
+                '<div class="empty-actions"><button class="btn small" data-action="add-switch" data-index="0">' + icon("sliders") + "Add Switch</button>" +
+                '<button class="btn small" data-action="add-color" data-index="0">' + icon("palette") + "Add Color</button></div></div>";
+        } else {
+            html += '<div class="card-list' + (App.search ? " searching" : "") + '" id="controlList">';
+            for (var i = 0; i < controls.length; i++) {
+                html += renderInsertZone("control", i);
+                html += renderControlCard(controls[i], i);
+            }
+            html += renderInsertZone("control", controls.length);
+            html += "</div>";
+            if (App.search) html += '<div class="search-empty" id="searchEmpty" hidden>No controls match “' + escapeHtml(App.search) + "”.</div>";
+            html += '<div class="add-foot"><button class="add-circle" data-action="add-control" data-index="' + controls.length + '" aria-label="Add another control" data-tip="Add another control">' + icon("plus") + "</button></div>";
+        }
+        html += "</div>";
+        return html;
+    }
+
+    function renderControllerCard(ctl) {
+        var meta = [
+            plural(ctl.switchCount, "switch", "switches"),
+            plural(ctl.colorCount, "color"),
+            plural(ctl.linkedLayerCount, "linked layer")
+        ];
+        return '<div class="controller-row">' +
+            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected Master Control" data-tip="Load selected Master Control">' + icon("corner-down-right") + "</button>" +
+            '<section class="controller-card">' +
+            '<div class="controller-main">' +
+            '<div class="app-tile">' + icon("sliders") + "</div>" +
+            '<div class="controller-copy">' +
+            '<div class="controller-name-row">' +
+            '<button class="controller-name" data-action="inline-rename" data-rename-kind="controller" data-value="' + escapeAttr(ctl.name) + '" title="Click to rename">' +
+            '<span class="name-text">' + escapeHtml(ctl.name) + "</span></button>" +
+            "</div>" +
+            '<div class="controller-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join('<span class="meta-sep"></span>') + "</div>" +
+            "</div>" +
+            '<div class="controller-actions">' +
+            '<button class="icon-btn" data-action="select-controller" aria-label="Select Master Control in Timeline" data-tip="Select in Timeline">' + icon("cursor") + "</button>" +
+            '<button class="icon-btn" data-action="reveal-controller" aria-label="Show Effect Controls" data-tip="Show Effect Controls">' + icon("panel") + "</button>" +
+            '<button class="icon-btn danger" data-action="controller-remove" aria-label="Remove Master Control" data-tip="Remove Master Control">' + icon("trash") + "</button>" +
+            "</div></div></section>" +
+            '<button class="side-btn" data-action="new-controller" aria-label="New Master Control" data-tip="New Master Control">' + icon("plus") + "</button>" +
+            "</div>";
+    }
+
+    function renderControlCard(c, index) {
+        var isColor = c.kind === "color";
+        var typeClass = isColor ? "color" : (c.type === "slider" ? "slider" : "dropdown");
+        var typeLabel = isColor ? "Color" : (c.type === "slider" ? "Slider" : "Dropdown");
+        var tile = isColor
+            ? '<div class="type-tile swatch" style="background:' + escapeAttr(c.hex || "#808080") + '" data-tip="' + escapeAttr(c.hex || "") + '"></div>'
+            : '<div class="type-tile ' + typeClass + '">' + icon(c.type === "slider" ? "settings-2" : "joystick") + "</div>";
+        var meta = [];
+        if (isColor) {
+            meta.push('<span>' + escapeHtml(c.hex || "") + "</span>");
+            meta.push(plural(c.linkedLinks || 0, "linked property", "linked properties"));
+        } else {
+            meta.push(plural(c.itemCount, "item"));
+            meta.push(plural(c.linkedCount, "linked layer"));
+        }
+        var pushed = c.pushed ? '<span class="pushed-mark">' + icon("check") + "Pushed</span>" : "";
+        var metaHtml = meta.map(function (m) { return "<span>" + m + "</span>"; }).join('<span class="meta-sep"></span>');
+        if (pushed) metaHtml += '<span class="meta-sep"></span>' + pushed;
+        var actions = isColor ? [
+            ["color-merge-start", "merge", "Drag onto another Color to combine", ""],
+            ["color-select-layers", "cursor", "Select linked layers", ""],
+            ["color-remove", "trash", "Remove Color", " danger"]
+        ] : [
+            ["switch-select-artwork", "cursor", "Select linked artwork", ""],
+            ["switch-remove", "trash", "Remove Switch", " danger"]
+        ];
+        var actionsHtml = "";
+        for (var a = 0; a < actions.length; a++) {
+            actionsHtml += '<button class="icon-btn' + actions[a][3] + '" data-action="' + actions[a][0] + '" data-name="' + escapeAttr(c.name) + '" data-kind="' + escapeAttr(c.kind) + '" aria-label="' + escapeAttr(actions[a][2]) + '" data-tip="' + escapeAttr(actions[a][2]) + '">' + icon(actions[a][1]) + "</button>";
+        }
+        return '<div class="control-card" data-action="open-control" data-name="' + escapeAttr(c.name) + '" data-kind="' + escapeAttr(c.kind) + '" data-index="' + index + '" tabindex="0" role="button" aria-label="Open ' + escapeAttr(c.name) + '">' +
+            '<span class="grip" data-drag-handle data-kind="control" data-index="' + index + '" data-name="' + escapeAttr(c.name) + '" role="button" aria-label="Reorder ' + escapeAttr(c.name) + '" tabindex="-1">' + icon("grip", "icon-grip") + "</span>" +
+            tile +
+            '<div class="control-copy"><div class="control-title-row"><button class="control-name" data-action="inline-rename" data-rename-kind="' + (isColor ? "color" : "switch") + '" data-name="' + escapeAttr(c.name) + '" data-value="' + escapeAttr(c.name) + '" title="Click to rename">' + escapeHtml(c.name) + "</button>" +
+            '<span class="type-chip ' + typeClass + '">' + typeLabel + "</span></div>" +
+            '<div class="control-meta">' + metaHtml + "</div></div>" +
+            '<div class="control-trailing">' + actionsHtml + "</div>" +
+            "</div>";
+    }
+
+    function renderInsertZone(kind, index, switchName) {
+        var extra = kind === "item" ? ' data-switch="' + escapeAttr(switchName || "") + '"' : "";
+        var action = kind === "control" ? "add-control" : "add-items";
+        var nameAttr = kind === "item" ? ' data-name="' + escapeAttr(switchName || "") + '"' : "";
+        return '<div class="drop-slot insert-zone" data-slot-kind="' + kind + '" data-slot-index="' + index + '"' + extra + '>' +
+            '<span class="drop-line"></span><span class="drop-plus">' + icon("plus") + "</span>" +
+            '<span class="insert-hit"><button class="insert-btn" type="button" data-action="' + action + '" data-index="' + index + '"' + nameAttr + ' tabindex="-1" aria-label="Insert here" data-tip="Insert here">' + icon("plus") + "</button></span></div>";
+    }
+
+    function applySearchFilter() {
+        if (App.page !== "workspace" || !App.search) return;
+        var cards = $$("#controlList .control-card");
+        var matches = 0;
+        for (var i = 0; i < cards.length; i++) {
+            var name = cards[i].getAttribute("data-name") || "";
+            var hit = name.toLowerCase().indexOf(App.search.toLowerCase()) >= 0;
+            cards[i].hidden = !hit;
+            if (hit) matches++;
+        }
+        var empty = $("#searchEmpty");
+        if (empty) {
+            empty.textContent = "No controls match “" + App.search + "”.";
+            empty.hidden = matches > 0;
+        }
+    }
+
+    /* ---------------- Shared helpers ---------------- */
+    var esc = escapeHtml, escAttr = escapeAttr;
+
+    function withBusy(fn) {
+        setBusy(1);
+        return Promise.resolve().then(fn).then(function (value) {
+            setBusy(-1);
+            return value;
+        }, function (err) {
+            setBusy(-1);
+            throw err;
+        });
+    }
+    async function loadSelection() {
+        try {
+            var res = await withBusy(function () { return hostDispatch("selection", {}); });
+            if (res && res.ok !== false && res.selection) return res.selection;
+        } catch (e) {}
+        return null;
+    }
+    function selectedLayerRows(sel) {
+        if (!sel || !sel.layers || !sel.layers.length) {
+            return '<div class="selection-empty">No layers selected.</div>';
+        }
+        var rows = "";
+        for (var i = 0; i < sel.layers.length; i++) {
+            rows += '<div class="selection-item">' + icon(sel.layers[i].shape ? "grid" : "layers") +
+                "<span>" + esc(sel.layers[i].name) + "</span></div>";
+        }
+        return '<div class="selection-list">' + rows + "</div>";
+    }
+    function selectedLayersBody(sel) {
+        return selectedLayerRows(sel);
+    }
+    function selectionLayersBox(sel, title) {
+        var n = sel && sel.layers ? sel.layers.length : 0;
+        return '<div class="selection-box" id="modalSelection">' +
+            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Timeline Selection") + "</span>" +
+            '<span class="selection-count">' + plural(n, "layer") + "</span></div>" +
+            '<div class="selection-body">' + selectedLayersBody(sel) + "</div></div>";
+    }
+    function refreshButton() {
+        return '<button class="btn small ghost" data-mact="refresh-selection" data-tip="Re-read the Timeline selection">' + icon("refresh") + "Refresh</button>";
+    }
+    function selectedColorRows(sel, mode) {
+        var props = sel ? (sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel.colorProps || [])) : [];
+        var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
+        var unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
+        var html = "";
+        if (mode === "both") {
+            html += '<div class="modal-section-label">Color properties</div>';
+            if (!props.length) html += '<div class="selection-empty">No Color properties selected.</div>';
+            else {
+                html += '<div class="selection-list">';
+                for (var b = 0; b < props.length && b < 6; b++) {
+                    html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[b].label) + "</span>" +
+                        (props[b].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
+                }
+                if (props.length > 6) html += '<div class="selection-item muted"><span>+' + (props.length - 6) + " more properties</span></div>";
+                html += "</div>";
+            }
+            html += '<div class="modal-section-label" style="margin-top:8px">Shape layers</div>';
+            if (!shapes.length) html += '<div class="selection-empty">No Shape Layers selected.</div>';
+            else {
+                html += '<div class="selection-list">';
+                for (var sh = 0; sh < shapes.length && sh < 6; sh++) {
+                    html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[sh].name) + "</span></div>";
+                }
+                if (shapes.length > 6) html += '<div class="selection-item muted"><span>+' + (shapes.length - 6) + " more layers</span></div>";
+                html += "</div>";
+            }
+            html += '<div class="color-mode-note" style="padding-top:6px">Selected properties link directly. Solid fills and strokes inside selected Shape Layers also link.</div>';
+            return html;
+        }
+        if (mode === "layers") {
+            if (!shapes.length) {
+                html += '<div class="selection-empty">No Shape Layers are selected in the Timeline.</div>';
+            } else {
+                html += '<div class="selection-list">';
+                for (var s = 0; s < shapes.length && s < 8; s++) {
+                    html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[s].name) + "</span></div>";
+                }
+                if (shapes.length > 8) html += '<div class="selection-item muted"><span>+' + (shapes.length - 8) + " more layers</span></div>";
+                html += "</div>";
+            }
+            html += '<div class="color-mode-note" style="padding-top:6px">' + (unique.length
+                ? plural(unique.length, "unique color") + " found. "
+                : "No solid Fill or Stroke colors found. ") +
+                "Automatic mode supports up to 5 unique colors.</div>";
+            if (unique.length) {
+                html += '<div class="swatch-row" style="padding-top:6px">';
+                for (var u = 0; u < unique.length; u++) {
+                    html += '<span class="swatch-chip"><i style="background:' + escAttr(unique[u].hex) + '"></i>' + esc(unique[u].hex) + "</span>";
+                }
+                html += "</div>";
+            }
+            if (unique.length > 5) {
+                html += '<div class="warn-note" style="margin-top:6px">Too many unique colors (' + unique.length + '). Select fewer Shape Layers or use Selected Properties.</div>';
+            }
+        } else {
+            if (!props.length) {
+                html += '<div class="selection-empty">No Color properties selected. Select Fills, Strokes, or Color properties in the Timeline.</div>';
+            } else {
+                html += '<div class="selection-list">';
+                for (var i = 0; i < props.length && i < 10; i++) {
+                    html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[i].label) + "</span>" +
+                        (props[i].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
+                }
+                if (props.length > 10) html += '<div class="selection-item muted"><span>+' + (props.length - 10) + " more properties</span></div>";
+                html += "</div>";
+            }
+
+        }
+        return html;
+    }
+    function selectionColorsBox(sel, mode, title) {
+        return '<div class="selection-box" id="modalSelection">' +
+            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Timeline Selection") + "</span>" +
+            refreshButton() + "</div>" +
+            '<div class="selection-body">' + selectedColorRows(sel, mode) + "</div></div>";
+    }
+
+    /* ---------------- Switch detail ---------------- */
+    function detailIconFor(type) {
+        if (type === "color") return icon("palette");
+        return icon(type === "slider" ? "settings-2" : "joystick");
+    }
+    function thumbKey(name) {
+        return (App.state && App.state.comp ? App.state.comp.id : "0") + "\u0000" + name;
+    }
+    function thumbSignature(sw) {
+        var parts = [App.state && App.state.comp ? App.state.comp.id : "0", sw.name];
+        for (var i = 0; i < sw.items.length; i++) {
+            var linked = sw.items[i].linked || [], ids = [];
+            parts.push(sw.items[i].label);
+            for (var j = 0; j < linked.length; j++) ids.push(String(linked[j].layerId));
+            ids.sort();
+            parts.push(ids.join(","));
+        }
+        return parts.join("|");
+    }
+    function thumbCache(sw) {
+        var key = thumbKey(sw.name), sig = thumbSignature(sw), entry = App.thumbs[key];
+        if (!entry || entry.sig !== sig) {
+            entry = { sig: sig, files: {} };
+            App.thumbs[key] = entry;
+        }
+        return entry;
+    }
+    function thumbEntry(sw, index) {
+        return thumbCache(sw).files[index] || null;
+    }
+    function thumbUrl(path) {
+        var p = String(path || "").replace(/\\/g, "/");
+        if (p.charAt(0) !== "/") p = "/" + p;
+        return "file://" + encodeURI(p);
+    }
+    function thumbSvg(entry, cls) {
+        if (!entry || !entry.path) return "";
+        var comp = App.state && App.state.comp ? App.state.comp : { width: 640, height: 360 },
+            c = entry.crop || { x: 0, y: 0, w: comp.width, h: comp.height };
+        return '<svg class="' + (cls || "thumb-svg") + '" viewBox="' + c.x + " " + c.y + " " + c.w + " " + c.h + '" preserveAspectRatio="xMidYMid meet">' +
+            '<image data-thumb-path="' + escAttr(entry.path) + '" href="' + escAttr(thumbUrl(entry.path)) + '#r0" x="0" y="0" width="' + comp.width + '" height="' + comp.height + '" preserveAspectRatio="none"></image></svg>';
+    }
+    function renderThumbBoard(sw) {
+        var entry = thumbCache(sw), any = false;
+        var html = '<div class="thumb-board">';
+        for (var i = 0; i < sw.items.length; i++) {
+            var item = sw.items[i], thumb = entry.files[i], n = (item.linked || []).length;
+            if (thumb) any = true;
+            html += '<div class="thumb-tile" data-action="thumb-key" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" tabindex="0" role="button" aria-label="Key ' + escAttr(item.label) + ' at the playhead">' +
+                '<span class="thumb-frame' + (thumb ? "" : " empty") + '">' +
+                (thumb ? thumbSvg(thumb, "thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") +
+                '<span class="thumb-number">' + (i + 1 < 10 ? "0" : "") + (i + 1) + "</span>" +
+                '<button class="thumb-refresh" data-action="thumb-refresh" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
+                "</span>" +
+                '<span class="thumb-caption"><span class="thumb-name">' + esc(item.label) + '</span><span class="thumb-meta">' + (n ? plural(n, "layer") : "No artwork") + "</span></span></div>";
+        }
+        html += "</div>";
+        if (!any) {
+            html += '<div class="thumb-empty-state"><span>No thumbnails yet.</span>' +
+                '<button class="btn small primary" data-action="thumb-render" data-name="' + escAttr(sw.name) + '">' + icon("image") + "Render thumbnails</button></div>";
+        } else {
+            html += '<div class="thumb-board-foot"><button class="btn small ghost" data-action="thumb-render" data-name="' + escAttr(sw.name) + '">' + icon("refresh") + "Refresh all</button>" +
+                "<span>Click a tile to key at the playhead.</span></div>";
+        }
+        return html;
+    }
+    function renderSwitchPage(sw) {
+        var type = sw.type === "slider" ? "slider" : "dropdown";
+        var control = findControl(sw.name) || { pushed: false };
+        var linked = sw.linkedCount || 0;
+        var html = '<div class="page"><div class="detail-head">';
+        html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
+            '<span class="detail-kicker">Switch · ' + (control.pushed ? "Published" : "Local") + "</span></div>";
+        html += '<div class="detail-title-row">' +
+            '<div class="detail-icon">' + detailIconFor(type) + "</div>" +
+            '<div class="detail-copy"><button class="detail-title detail-title-btn" data-action="inline-rename" data-rename-kind="switch" data-name="' + escAttr(sw.name) + '" data-value="' + escAttr(sw.name) + '" title="Click to rename">' + esc(sw.name) + "</button>" +
+            '<div class="detail-sub">' +
+            "<span>" + plural(sw.items.length, "item") + "</span>" +
+            '<span class="meta-sep"></span><span>' + plural(linked, "linked layer") + "</span>" +
+            (control.pushed ? '<span class="meta-sep"></span><span class="pushed-mark">' + icon("check") + "Published</span>" : "") +
+            "</div></div>" +
+            '<div class="detail-actions">' +
+            '<button class="icon-btn" data-action="switch-select-artwork" data-name="' + escAttr(sw.name) + '" aria-label="Select linked artwork" data-tip="Select linked artwork">' + icon("cursor") + "</button>" +
+            '<button class="icon-btn" data-action="focus-control" data-name="' + escAttr(sw.name) + '" aria-label="Show in Effect Controls" data-tip="Show in Effect Controls">' + icon("panel") + "</button>" +
+            '<button class="icon-btn danger" data-action="switch-remove" data-name="' + escAttr(sw.name) + '" aria-label="Remove Switch" data-tip="Remove Switch">' + icon("trash") + "</button>" +
+            "</div></div>";
+        html += '<div class="detail-toolbar"><div class="segmented" role="group" aria-label="Switch type">' +
+            '<button type="button" class="' + (type === "dropdown" ? "active dropdown" : "") + '" data-action="switch-type" data-type="dropdown" data-name="' + escAttr(sw.name) + '">Drop-down</button>' +
+            '<button type="button" class="' + (type === "slider" ? "active slider" : "") + '" data-action="switch-type" data-type="slider" data-name="' + escAttr(sw.name) + '">Slider</button>' +
+            "</div>" +
+            '<button class="btn small" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "Add item</button>" +
+            '<span class="item-count">' + plural(sw.items.length, "item") + "</span>" +
+            '<div class="switch-view-tools">' +
+            '<div class="view-toggle" role="group" aria-label="Switch view">' +
+            '<button class="icon-btn' + (App.switchView === "list" ? " active" : "") + '" data-action="switch-view" data-view="list" aria-label="List view" data-tip="List view">' + icon("list") + "</button>" +
+            '<button class="icon-btn' + (App.switchView === "board" ? " active" : "") + '" data-action="switch-view" data-view="board" aria-label="Thumbnail board" data-tip="Thumbnail board">' + icon("grid") + "</button>" +
+            "</div>" +
+            '<button class="icon-btn" data-action="thumb-render" data-name="' + escAttr(sw.name) + '" aria-label="Render thumbnails" data-tip="Render thumbnails">' + icon("image") + "</button>" +
+            "</div></div>";
+        html += "</div>";
+
+        if (App.switchView === "board") {
+            html += renderThumbBoard(sw);
+            html += "</div>";
+            return html;
+        }
+
+        html += '<div class="item-list" id="itemList">';
+        for (var i = 0; i < sw.items.length; i++) {
+            html += renderInsertZone("item", i, sw.name);
+            html += renderItemCard(sw, sw.items[i], i, type);
+        }
+        html += renderInsertZone("item", sw.items.length, sw.name);
+        html += "</div></div>";
+        return html;
+    }
+    function renderItemCard(sw, item, index, type) {
+        var key = sw.name + "\u0000" + index;
+        var expanded = !!App.expanded[key];
+        var count = item.linked ? item.linked.length : 0;
+        var html = '<div class="item-card' + (expanded ? " expanded" : "") + '" data-item-index="' + index + '" data-switch="' + escAttr(sw.name) + '">';
+        var thumb = thumbEntry(sw, index);
+        html += '<div class="item-row" data-action="item-toggle" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" tabindex="0" role="button" aria-expanded="' + (expanded ? "true" : "false") + '">' +
+            '<span class="grip" data-drag-handle data-kind="item" data-index="' + index + '" data-switch="' + escAttr(sw.name) + '" role="button" aria-label="Reorder item" tabindex="-1" data-tip="Drag to reorder">' + icon("grip", "icon-grip") + "</span>" +
+            '<span class="item-thumb' + (thumb ? "" : " empty") + '">' +
+            (thumb ? thumbSvg(thumb, "item-thumb-img") : icon("image")) +
+            '<span class="item-thumb-index">' + (index + 1 < 10 ? "0" : "") + (index + 1) + "</span></span>" +
+            '<div class="item-copy"><button class="item-name" data-action="inline-rename" data-rename-kind="item" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" data-value="' + escAttr(item.label) + '" title="Click to rename">' + esc(item.label) + "</button>" +
+            '<div class="item-meta">' + (count ? plural(count, "linked layer") : "No artwork linked") + "</div></div>" +
+            '<div class="item-end"><div class="item-hover-actions">' +
+            '<button class="icon-btn" data-action="item-select" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" aria-label="Select artwork" data-tip="Select artwork in Timeline">' + icon("cursor") + "</button>" +
+            '<button class="icon-btn danger" data-action="item-remove" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
+            '</div><span class="item-chevron">' + icon("chevron-down") + "</span></div>" +
+            "</div>";
+        if (expanded) {
+            html += '<div class="item-body">';
+            if (count) {
+                html += '<div class="art-list">';
+                for (var i = 0; i < item.linked.length; i++) {
+                    html += '<div class="art-row" data-name="' + escAttr(sw.name) + '" data-layer="' + escAttr(item.linked[i].layerId) + '" data-art-name="' + escAttr(item.linked[i].name) + '">' + icon("layers") +
+                        '<button class="art-name" type="button" data-action="artwork-select" data-name="' + escAttr(sw.name) + '" data-layer-id="' + escAttr(item.linked[i].layerId) + '" data-tip="Click to select · drag to another Item" title="Click to select in Timeline">' + esc(item.linked[i].name) + "</button>" +
+                        '<div class="art-actions">' +
+                        '<button class="icon-btn" data-action="unlink-artwork" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" data-layer="' + escAttr(item.linked[i].layerId) + '" aria-label="Unlink layer" data-tip="Unlink from this Item">' + icon("unlink") + "</button>" +
+                        "</div></div>";
+                }
+                html += "</div>";
+            } else {
+                html += '<div class="art-empty">No artwork layers are linked to this Item yet.</div>';
+            }
+            html += '<div class="item-body-actions">' +
+                '<button class="add-art-circle" data-action="item-add-artwork" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" aria-label="Add selected artwork" data-tip="Add selected artwork">' + icon("plus") + "</button>" +
+                "</div></div>";
+        }
+        html += "</div>";
+        return html;
+    }
+
+    /* ---------------- Color detail ---------------- */
+    function colorPageValues(co) {
+        var c = co.color || [0.5, 0.5, 0.5, 1];
+        return {
+            r: clamp(Math.round(c[0] * 255), 0, 255),
+            g: clamp(Math.round(c[1] * 255), 0, 255),
+            b: clamp(Math.round(c[2] * 255), 0, 255),
+            hex: rgbToHex(c).toUpperCase()
+        };
+    }
+    function renderColorPage(co) {
+        var v = colorPageValues(co);
+        var control = findControl(co.name) || { pushed: false };
+        var links = co.links || [];
+        var layerIds = {}, layerCount = 0;
+        for (var i = 0; i < links.length; i++) {
+            var key = String(links[i].layerId);
+            if (!layerIds[key]) { layerIds[key] = true; layerCount++; }
+        }
+        var html = '<div class="page"><div class="detail-head">';
+        html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
+            '<span class="detail-kicker">Color · ' + (control.pushed ? "Published" : "Local") + "</span></div>";
+        html += '<div class="detail-title-row">' +
+            '<div class="detail-icon swatch" style="background:' + escAttr(v.hex) + '"></div>' +
+            '<div class="detail-copy"><button class="detail-title detail-title-btn" data-action="inline-rename" data-rename-kind="color" data-name="' + escAttr(co.name) + '" data-value="' + escAttr(co.name) + '" title="Click to rename">' + esc(co.name) + "</button>" +
+            '<div class="detail-sub">' +
+            "<span>" + esc(v.hex) + "</span>" +
+            '<span class="meta-sep"></span><span>' + plural(links.length, "linked property", "linked properties") + "</span>" +
+            '<span class="meta-sep"></span><span>' + plural(layerCount, "layer") + "</span>" +
+            (control.pushed ? '<span class="meta-sep"></span><span class="pushed-mark">' + icon("check") + "Published</span>" : "") +
+            "</div></div>" +
+            '<div class="detail-actions">' +
+            '<button class="icon-btn" data-action="color-select-layers" data-name="' + escAttr(co.name) + '" aria-label="Select linked layers" data-tip="Select linked layers">' + icon("cursor") + "</button>" +
+            '<button class="icon-btn" data-action="focus-control" data-name="' + escAttr(co.name) + '" aria-label="Show in Effect Controls" data-tip="Show in Effect Controls">' + icon("panel") + "</button>" +
+            '<button class="icon-btn danger" data-action="color-remove" data-name="' + escAttr(co.name) + '" aria-label="Remove Color" data-tip="Remove Color">' + icon("trash") + "</button>" +
+            "</div></div>";
+        html += "</div>";
+
+        var hsv = rgbToHsv(v.r, v.g, v.b);
+        html += '<section class="color-editor">' +
+            '<div class="picker-main">' +
+            '<div class="picker-sv" id="colorSV" role="application" aria-label="Saturation and brightness" style="background:linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(' + Math.round(hsv.h) + ', 100%, 50%))">' +
+            '<span class="picker-knob" id="colorKnob" style="left:' + (hsv.s * 100) + '%;top:' + ((1 - hsv.v) * 100) + '%"></span></div>' +
+            '<div class="picker-hue" id="colorHue" role="slider" aria-label="Hue">' +
+            '<span class="picker-hue-knob" id="colorHueKnob" style="top:' + (hsv.h / 360 * 100) + '%"></span></div>' +
+            '<div class="picker-preview" id="colorPreview" style="background:' + escAttr(v.hex) + '"></div>' +
+            "</div>" +
+            '<div class="picker-fields">' +
+            '<label class="picker-field"><span>R</span><input id="colorR" type="number" min="0" max="255" value="' + v.r + '" aria-label="Red"></label>' +
+            '<label class="picker-field"><span>G</span><input id="colorG" type="number" min="0" max="255" value="' + v.g + '" aria-label="Green"></label>' +
+            '<label class="picker-field"><span>B</span><input id="colorB" type="number" min="0" max="255" value="' + v.b + '" aria-label="Blue"></label>' +
+            '<label class="picker-field hex"><span>Hex</span><input id="colorHex" type="text" maxlength="7" value="' + escAttr(v.hex) + '" aria-label="Hex color" spellcheck="false"></label>' +
+            "</div>" +
+            '<div class="picker-actions"><button id="colorApply" class="btn primary block" data-action="color-apply" data-name="' + escAttr(co.name) + '" disabled>Set Color</button></div>' +
+            "</section>";
+
+        html += '<div class="detail-toolbar">' +
+            '<button class="btn small" data-action="color-add-links" data-name="' + escAttr(co.name) + '">' + icon("link") + "Add selected</button>" +
+            '<button class="btn small" data-action="color-spill" data-name="' + escAttr(co.name) + '">' + icon("droplet") + "Spill…</button>" +
+            "</div>";
+
+        html += '<div class="section-head"><span class="section-title">Linked properties</span><span class="count-pill">' + links.length + "</span>" +
+            '<div class="section-tools"><span class="color-mode-note">' + (links.length ? "Values follow this Master Color." : "Nothing is linked yet.") + "</span></div></div>";
+        if (!links.length) {
+            html += '<div class="empty-inline">' + icon("link") + "<strong>No linked properties</strong>" +
+                "<span>Select fills, strokes, or color properties in the Timeline, then click Add selected.</span>" +
+                '<div class="empty-actions"><button class="btn small" data-action="color-add-links" data-name="' + escAttr(co.name) + '">' + icon("plus") + "Add selected</button></div></div>";
+        } else {
+            html += '<div class="link-list">';
+            for (i = 0; i < links.length; i++) {
+                html += '<div class="link-row">' + icon("droplet") +
+                    '<span class="link-name" title="' + escAttr(links[i].label) + '">' + esc(links[i].label) + "</span>" +
+                    '<div class="link-actions">' +
+                    '<button class="icon-btn" data-action="color-select-prop" data-name="' + escAttr(co.name) + '" data-index="' + i + '" aria-label="Select property" data-tip="Select this property">' + icon("cursor") + "</button>" +
+                    '<button class="icon-btn danger" data-action="color-unlink" data-name="' + escAttr(co.name) + '" data-index="' + i + '" aria-label="Unlink property" data-tip="Unlink property">' + icon("unlink") + "</button>" +
+                    "</div></div>";
+            }
+            html += "</div>";
+        }
+        html += "</div>";
+        return html;
+    }
+
+    /* ---------------- Publish ---------------- */
+    function renderPublishPage() {
+        var p = App.publish;
+        var s = App.state;
+        if (!p && !App.publishLoading) {
+            App.publishLoading = true;
+            setTimeout(function () { App.publishLoading = false; loadPublish(); }, 0);
+        }
+        var html = '<div class="page"><div class="detail-head">';
+        html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
+            '<span class="detail-kicker">Essential Graphics</span></div>';
+        html += '<div class="detail-title-row"><div class="detail-icon">' + icon("upload") + "</div>" +
+            '<div class="detail-copy"><h1 class="detail-title">Publish</h1>' +
+            '<div class="detail-sub"><span>Push Master Control properties into a composition’s Essential Graphics.</span></div></div></div>';
+        html += "</div>";
+
+        var targets = p && p.targets && p.targets.length ? p.targets : (s.targets || []);
+        html += '<div class="publish-target"><div class="field-label">Target composition</div><div class="publish-target-row">' +
+            icon("monitor") + '<select id="publishTarget" aria-label="Target composition">';
+        var currentTarget = App.targetId || (p && p.target ? String(p.target.id) : "");
+        var seen = {};
+        for (var i = 0; i < targets.length; i++) {
+            seen[String(targets[i].id)] = true;
+            html += '<option value="' + escAttr(targets[i].id) + '"' + (String(targets[i].id) === String(currentTarget) ? " selected" : "") + ">" +
+                esc(targets[i].name) + (targets[i].controllerComp ? " (current)" : "") + "</option>";
+        }
+        html += "</select>" +
+            '<button class="icon-btn" data-action="publish-refresh" aria-label="Refresh target compositions" data-tip="Refresh target compositions">' + icon("refresh") + "</button></div></div>";
+
+        if (!p) {
+            html += '<div class="publish-loading"><span class="spinner"></span> Reading Essential Graphics…</div>';
+            html += "</div>";
+            return html;
+        }
+        if (!p.entries.length) {
+            html += '<div class="empty-inline">' + icon("upload") + "<strong>No controls found</strong>" +
+                "<span>Add a Switch or Color to the Master Control, then return here to publish.</span></div>";
+        } else {
+            html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + p.entries.length + "</span>" +
+                '<div class="section-tools"><span class="color-mode-note">' + p.pushedCount + " of " + p.entries.length + " published</span></div></div>";
+            html += '<div class="publish-list">';
+            for (i = 0; i < p.entries.length; i++) {
+                var e = p.entries[i], tile;
+                if (e.kind === "Color") {
+                    var color = findColor(e.name);
+                    tile = '<span class="publish-tile swatch" style="background:' + escAttr(color ? color.hex : "#808080") + '"></span>';
+                } else {
+                    tile = '<span class="publish-tile">' + icon(e.type === "Slider" ? "settings-2" : e.type === "Color" ? "palette" : "joystick") + "</span>";
+                }
+                var status = e.pushed
+                    ? '<span class="publish-status pushed">' + icon("check") + "Published</span>"
+                    : e.canPush ? '<span class="publish-status">Ready</span>' : '<span class="publish-status">Unavailable</span>';
+                html += '<div class="publish-row">' + tile +
+                    '<div class="publish-copy"><div class="publish-name">' + esc(e.name) + "</div><div class=\"publish-type\">" + esc(e.kind) + " · " + esc(e.type) + "</div></div>" +
+                    status +
+                    (e.pushed || !e.canPush ? '<span class="spacer"></span>' :
+                        '<button class="btn small" data-action="push-entry" data-name="' + escAttr(e.name) + '" data-effect-index="' + escAttr(e.effectIndex) + '" data-match="' + escAttr(e.matchName) + '">Push</button>') +
+                    "</div>";
+            }
+            html += "</div>";
+            html += '<div class="publish-footer"><div class="publish-footer-copy">' +
+                '<div class="publish-summary">' + p.pushedCount + " published · " + p.eligibleCount + " ready to push</div>" +
+                '<button class="link-btn" data-action="open-eg">' + icon("external") + "Open in Essential Graphics</button>" +
+                "</div>" +
+                '<button class="btn primary" data-action="publish-all"' + (p.eligibleCount ? "" : " disabled") + ">" + icon("upload") + "Push all</button></div>";
+        }
+        html += "</div>";
+        return html;
+    }
+
+    /* ---------------- Host actions ---------------- */
+    async function perform(action, payload, opts) {
+        opts = opts || {};
+        setBusy(1);
+        try {
+            var res = await hostDispatch(action, payload || {});
+            if (res && res.ok === false) {
+                if (res.code === "CONFIRM") return { confirm: res };
+                throw new Error(res.error || "The action failed.");
+            }
+            if (res && res.state) {
+                try { applyState(res.state); } catch (stateErr) {}
+            }
+            if (!opts.silent && res && res.message) toast("success", res.message);
+            return { ok: true, res: res };
+        } catch (e) {
+            var message = e && e.message ? e.message : String(e);
+            if (e && e.message === "The action failed." && opts.quiet) {}
+            if (!opts.quiet) toast("error", message);
+            return { error: message };
+        } finally {
+            setBusy(-1);
+        }
+    }
+    function confirmAction(result, action, payload, opts) {
+        opts = opts || {};
+        var confirm = result.confirm || {};
+        var done = function () {
+            if (opts.onDone) opts.onDone();
+            else render({ preserveScroll: true });
+        };
+        openModal({
+            kicker: opts.kicker || "Confirm",
+            title: opts.title || "Are you sure?",
+            body: '<p class="modal-message">' + esc(confirm.message || "") + "</p>" +
+                (opts.note ? '<div class="modal-note ' + (opts.danger === false ? "" : "danger") + '">' + esc(opts.note) + "</div>" : ""),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn ' + (opts.danger === false ? "primary" : "danger") + '" data-mact="submit">' +
+                esc(confirm.confirmLabel || opts.confirmLabel || "Confirm") + "</button>",
+            actions: {
+                submit: async function () {
+                    setModalBusy(true);
+                    var again = await perform(action, Object.assign({}, payload, { force: true }), { quiet: true });
+                    setModalBusy(false);
+                    if (again.ok) {
+                        closeModal();
+                        done();
+                    } else if (again.confirm) {
+                        toast("error", "Still waiting for confirmation.");
+                        closeModal();
+                    } else if (again.error) {
+                        toast("error", again.error);
+                    }
+                }
+            }
+        });
+    }
+    async function performConfirmed(action, payload, opts) {
+        opts = opts || {};
+        var res = await perform(action, payload, opts);
+        if (res.confirm) {
+            confirmAction(res, action, payload, opts);
+            return { confirm: true };
+        }
+        if (res.ok) {
+            if (opts.onDone) opts.onDone();
+            else render({ preserveScroll: true });
+        }
+        return res;
+    }
+
+    /* ---------------- Modal system ---------------- */
+    function openModal(cfg) {
+        closeMenu();
+        cfg = cfg || {};
+        cfg.actions = cfg.actions || {};
+        App.modal = cfg;
+        var host = $("#overlayHost");
+        if (!host) return;
+        host.innerHTML = '<div class="overlay" data-overlay>' +
+            '<div class="modal' + (cfg.wide ? " wide" : "") + '" role="dialog" aria-modal="true" aria-label="' + escAttr(cfg.title || "Dialog") + '">' +
+            '<div class="modal-head">' +
+            '<div class="modal-head-copy">' +
+            (cfg.kicker ? '<div class="modal-kicker">' + esc(cfg.kicker) + "</div>" : "") +
+            '<h2 class="modal-title">' + esc(cfg.title || "") + "</h2></div>" +
+            '<button class="icon-btn modal-close" data-mact="close" aria-label="Close dialog">' + icon("x") + "</button></div>" +
+            '<div class="modal-body">' + (cfg.body || "") + "</div>" +
+            (cfg.footer ? '<div class="modal-foot">' + cfg.footer + "</div>" : "") +
+            "</div></div>";
+        var focusEl = $(".modal [data-autofocus]") || $(".modal input:not([type=hidden])") || $(".modal .btn.primary") || $(".modal [data-mact=close]");
+        setTimeout(function () { if (focusEl) try { focusEl.focus(); if (focusEl.select && focusEl.tagName === "INPUT" && focusEl.type === "text") focusEl.select(); } catch (e) {} }, 30);
+    }
+    function closeModal() {
+        App.modal = null;
+        var host = $("#overlayHost");
+        if (host) host.innerHTML = "";
+    }
+    function setModalBusy(on) {
+        var modal = $(".modal");
+        if (modal) modal.classList.toggle("locked", !!on);
+    }
+    function updateModalBody(html) {
+        var body = $(".modal-body");
+        if (body) body.innerHTML = html;
+    }
+    function showFieldError(id, message) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = message;
+        el.hidden = false;
+    }
+    function hideFieldError(id) {
+        var el = document.getElementById(id);
+        if (el) { el.textContent = ""; el.hidden = true; }
+    }
+    function inputValue(id) {
+        var el = document.getElementById(id);
+        return el && typeof el.value === "string" ? el.value : "";
+    }
+    function modalPrompt(cfg) {
+        openModal({
+            kicker: cfg.kicker || "Edit",
+            title: cfg.title || "Rename",
+            body: '<div class="field"><label class="field-label" for="promptInput">' + esc(cfg.label || "Name") + "</label>" +
+                '<input id="promptInput" class="input" data-autofocus type="text" value="' + escAttr(cfg.value || "") + '"' +
+                (cfg.placeholder ? ' placeholder="' + escAttr(cfg.placeholder) + '"' : "") + ' autocomplete="off" spellcheck="false">' +
+                (cfg.note ? '<div class="modal-note">' + esc(cfg.note) + "</div>" : "") +
+                '<div class="field-error" id="promptError" hidden></div></div>',
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">' + esc(cfg.submitLabel || "Save") + "</button>",
+            actions: {
+                submit: async function () {
+                    var value = inputValue("promptInput").trim();
+                    if (!value) { showFieldError("promptError", cfg.emptyMessage || "Enter a name."); return; }
+                    if (cfg.validate) {
+                        var problem = cfg.validate(value);
+                        if (problem) { showFieldError("promptError", problem); return; }
+                    }
+                    hideFieldError("promptError");
+                    setModalBusy(true);
+                    var ok = false;
+                    try { ok = await cfg.onSubmit(value); }
+                    finally { setModalBusy(false); }
+                    if (ok) {
+                        closeModal();
+                        if (cfg.onDone) cfg.onDone();
+                        else render({ preserveScroll: true });
+                    }
+                }
+            }
+        });
+    }
+
+    /* ---------------- Menus ---------------- */
+    function openMenu(anchor, items) {
+        closeMenu();
+        if (!anchor || !items || !items.length) return;
+        var menu = document.createElement("div");
+        menu.className = "menu";
+        menu.setAttribute("role", "menu");
+        var html = "";
+        for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            if (it.sep) { html += '<div class="menu-sep"></div>'; continue; }
+            if (it.header) { html += '<div class="menu-label">' + esc(it.header) + "</div>"; continue; }
+            var attrs = "";
+            if (it.attrs) {
+                for (var k in it.attrs) {
+                    if (!Object.prototype.hasOwnProperty.call(it.attrs, k)) continue;
+                    attrs += " data-" + k + '="' + escAttr(it.attrs[k]) + '"';
+                }
+            }
+            html += '<button type="button" class="menu-item' + (it.danger ? " danger" : "") + '" role="menuitem" data-action="' + escAttr(it.action) + '"' + attrs + ">" +
+                icon(it.icon || "more") + "<span>" + esc(it.label) + "</span></button>";
+        }
+        menu.innerHTML = html;
+        document.body.appendChild(menu);
+        var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+        var left = clamp(r.right - mw, 8, Math.max(8, window.innerWidth - mw - 8));
+        var top = r.bottom + 4;
+        if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+        menu.style.left = Math.round(left) + "px";
+        menu.style.top = Math.round(top) + "px";
+        App.menu = menu;
+    }
+    function closeMenu() {
+        if (App.menu && App.menu.parentNode) App.menu.parentNode.removeChild(App.menu);
+        App.menu = null;
+    }
+
+    /* ---------------- Controller flows ---------------- */
+    function openNewController() {
+        var comp = App.state && App.state.comp;
+        var suggested = "Master Control";
+        modalPrompt({
+            kicker: "Master Control",
+            title: "New Master Control",
+            label: "Layer name",
+            value: suggested,
+            submitLabel: "Create",
+            note: comp ? "A guide Null named “" + suggested + "” is added at the top of “" + comp.name + "”." : "",
+            onSubmit: async function (name) {
+                var res = await perform("createController", { name: name }, { quiet: true });
+                if (res.error) { showFieldError("promptError", res.error); return false; }
+                App.page = "workspace";
+                App.detail = null;
+                return true;
+            },
+            onDone: function () { render({ preserveScroll: false }); }
+        });
+    }
+    async function openAdopt() {
+        var sel = await loadSelection();
+        var can = !!(sel && sel.canAdopt);
+        openModal({
+            kicker: "Master Control",
+            title: can ? "Use selected layer" : "Cannot use this layer",
+            body: can
+                ? '<p class="modal-message">Make “' + esc(sel.oneLayerName) + "” the Master Control for this composition?</p>" +
+                  '<div class="modal-note">SwitchyItchy does not delete or duplicate the layer. It tags the layer as a user-owned Master Control and stores its registries on the layer comment.</div>'
+                : '<p class="modal-message">' + esc(sel && sel.layerCount === 0
+                    ? "Select one layer in the Timeline first, then try again."
+                    : "The selected layer cannot host Effect Controls, or it is already a SwitchyItchy Master Control.") + "</p>",
+            footer: '<button class="btn ghost" data-mact="close">' + (can ? "Cancel" : "Close") + "</button>" +
+                (can ? '<button class="btn primary" data-mact="submit">Use Selected</button>' : ""),
+            actions: {
+                submit: async function () {
+                    setModalBusy(true);
+                    var res = await perform("adoptSelected", {}, { quiet: true });
+                    setModalBusy(false);
+                    if (res.ok) {
+                        closeModal();
+                        render({ preserveScroll: false });
+                    } else if (res.error) {
+                        toast("error", res.error);
+                    }
+                }
+            }
+        });
+    }
+    function openControllerPicker(anchor) {
+        var list = App.state && App.state.controllers ? App.state.controllers : [];
+        if (list.length <= 1) {
+            openControllerMenu(anchor);
+            return;
+        }
+        var body = '<div class="controller-pick-list">';
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i], current = App.state.controller && App.state.controller.id === c.id;
+            body += '<button type="button" class="controller-pick" data-mact="pick" data-id="' + escAttr(c.id) + '">' +
+                icon("sliders") + '<span class="controller-pick-name">' + esc(c.name) + "</span>" +
+                '<span class="controller-pick-badge">' + esc(c.ownership) + (current ? " · Current" : "") + "</span></button>";
+        }
+        body += "</div>";
+        openModal({
+            kicker: "Master Control",
+            title: "Choose a Master Control",
+            body: body,
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>',
+            actions: {
+                pick: function (el) {
+                    var id = el.getAttribute("data-id");
+                    closeModal();
+                    switchController(id);
+                }
+            }
+        });
+    }
+    async function switchController(id) {
+        var res = await perform("setController", { id: id }, { silent: true, quiet: true });
+        if (res.ok) {
+            App.page = "workspace";
+            App.detail = null;
+            render({ preserveScroll: false });
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
+    function openControllerMenu(anchor) {
+        openMenu(anchor, [
+            { header: "Master Control" },
+            { label: "New Master Control", icon: "plus", action: "new-controller" },
+            { sep: true },
+            { label: "Rename Master Control", icon: "pencil", action: "controller-rename" },
+            { label: "Use Selected Layer", icon: "cursor", action: "adopt-controller" },
+            { label: "Repair identity", icon: "sparkles", action: "controller-repair" },
+            { sep: true },
+            { label: "Show in Effect Controls", icon: "panel", action: "reveal-controller" },
+            { label: "Select in Timeline", icon: "cursor", action: "select-controller" },
+            { sep: true },
+            { label: "Remove Master Control", icon: "trash", action: "controller-remove", danger: true }
+        ]);
+    }
+    function openControllerRename() {
+        var ctl = App.state.controller;
+        modalPrompt({
+            kicker: "Master Control",
+            title: "Rename Master Control",
+            label: "Layer name",
+            value: ctl.name,
+            submitLabel: "Rename",
+            note: "SwitchyItchy rewrites toolkit expressions that point at this layer. Non-toolkit expressions are left untouched.",
+            onSubmit: async function (name) {
+                var res = await perform("renameController", { name: name }, { quiet: true });
+                if (res.error) { showFieldError("promptError", res.error); return false; }
+                return true;
+            }
+        });
+    }
+
+    /* ---------------- Add flows ---------------- */
+    function openAddControl(index) {
+        App.addIndex = parseInt(index, 10);
+        if (isNaN(App.addIndex)) App.addIndex = App.state ? App.state.controls.length : 0;
+        openModal({
+            kicker: "Add control",
+            title: "What do you want to add?",
+            body: '<div class="choice-list">' +
+                '<button type="button" class="choice-card" data-mact="switch">' +
+                '<span class="choice-icon">' + icon("joystick") + "</span>" +
+                '<span class="choice-copy"><span class="choice-title">Switch</span>' +
+                '<span class="choice-desc">Group artwork into Items driven by a dropdown or slider control.</span></span>' +
+                '<span class="choice-chevron">' + icon("chevron-right") + "</span></button>" +
+                '<button type="button" class="choice-card" data-mact="color">' +
+                '<span class="choice-icon">' + icon("palette") + "</span>" +
+                '<span class="choice-copy"><span class="choice-title">Color</span>' +
+                '<span class="choice-desc">Link fills, strokes, and color properties to one master color.</span></span>' +
+                '<span class="choice-chevron">' + icon("chevron-right") + "</span></button>" +
+                "</div>",
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>',
+            actions: {
+                "switch": function () { closeModal(); openAddSwitch(App.addIndex); },
+                "color": function () { closeModal(); openAddColor(App.addIndex); }
+            }
+        });
+    }
+    function suggestSwitchName(sel) {
+        if (sel && sel.layers && sel.layers.length === 1) return sel.layers[0].name;
+        return "Switch";
+    }
+    function addSwitchBody() {
+        var ctx = App.addContext, sel = ctx.selection;
+        return '<div class="modal-fields">' +
+            '<div class="field"><label class="field-label" for="switchName">Switch name</label>' +
+            '<input id="switchName" class="input" data-autofocus type="text" value="' + escAttr(ctx.draftName || suggestSwitchName(sel)) + '" autocomplete="off" spellcheck="false"></div>' +
+            '<div class="field"><span class="field-label">Control type</span>' +
+            '<div class="segmented" role="group" aria-label="Switch control type">' +
+            '<button type="button" class="' + (ctx.type === "dropdown" ? "active dropdown" : "") + '" data-mact="switch-type" data-type="dropdown">Drop-down</button>' +
+            '<button type="button" class="' + (ctx.type === "slider" ? "active slider" : "") + '" data-mact="switch-type" data-type="slider">Slider</button>' +
+            "</div></div>" +
+            '<div class="field"><div class="field-row"><span class="field-label">Artwork</span><span class="spacer"></span>' +
+            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
+            selectionLayersBox(sel, "Timeline Selection") + "</div>" +
+            '<div class="field-error" id="switchError" hidden></div>' +
+            "</div>";
+    }
+    function makeSelectionRefresh(builder) {
+        return async function () {
+            var sel = await loadSelection();
+            if (sel) App.addContext.selection = sel;
+            var box = document.getElementById("modalSelection");
+            if (box) box.outerHTML = builder(App.addContext.selection);
+            var errors = document.querySelectorAll(".modal .field-error");
+            for (var i = 0; i < errors.length; i++) errors[i].hidden = true;
+        };
+    }
+    async function openAddSwitch(index) {
+        if (!App.state || !App.state.controller) { toast("error", "Choose a Master Control first."); return; }
+        var sel = await loadSelection();
+        App.addContext = { index: isNaN(index) ? null : index, selection: sel, type: "dropdown", draftName: suggestSwitchName(sel) };
+        openModal({
+            title: "Create a Switch",
+            body: addSwitchBody(),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Create Switch</button>',
+            actions: {
+                "switch-type": function (el) {
+                    var ctx = App.addContext;
+                    ctx.draftName = inputValue("switchName");
+                    ctx.type = el.getAttribute("data-type") === "slider" ? "slider" : "dropdown";
+                    var group = el.parentNode;
+                    Array.prototype.forEach.call(group.children, function (b) {
+                        b.className = b.getAttribute("data-type") === ctx.type ? "active " + ctx.type : "";
+                    });
+                },
+                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Timeline Selection"); }),
+                "submit": function () { createSwitchFromModal(); }
+            }
+        });
+    }
+    async function createSwitchFromModal() {
+        var name = inputValue("switchName").trim();
+        if (!name) { showFieldError("switchError", "Enter a Switch name."); return; }
+        hideFieldError("switchError");
+        var ctx = App.addContext;
+        var layerIds = [];
+        if (ctx.selection && ctx.selection.layers) {
+            for (var i = 0; i < ctx.selection.layers.length; i++) layerIds.push(ctx.selection.layers[i].id);
+        }
+        var payload = {
+            name: name,
+            type: ctx.type,
+            layerIds: layerIds,
+            insertAt: ctx.index,
+            empty: layerIds.length === 0
+        };
+        setModalBusy(true);
+        var res = await perform("createSwitch", payload, { quiet: true });
+        setModalBusy(false);
+        if (res.confirm) {
+            closeModal();
+            confirmAction(res, "createSwitch", payload, {
+                kicker: "New Switch",
+                title: "Replace existing links?",
+                onDone: function () { finishAfterControlChange(); }
+            });
+            return;
+        }
+        if (res.error) { showFieldError("switchError", res.error); return; }
+        closeModal();
+        finishAfterControlChange();
+    }
+    function finishAfterControlChange() {
+        App.page = "workspace";
+        App.detail = null;
+        App.publish = null;
+        render({ preserveScroll: true });
+    }
+    function addItemsBody() {
+        var ctx = App.addContext;
+        var sw = findSwitch(ctx.name) || { items: [] };
+        var at = ctx.index === null || ctx.index === undefined ? sw.items.length : ctx.index;
+        var n = ctx.selection && ctx.selection.layers ? ctx.selection.layers.length : 0;
+        return '<div class="modal-fields">' +
+            '<div class="modal-note">New Items are inserted at position ' + (at + 1) + " of " + (sw.items.length + 1) +
+            " in “" + esc(ctx.name) + "”.</div>" +
+            '<div class="field"><div class="field-row"><span class="field-label">Artwork layers</span><span class="spacer"></span>' +
+            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
+            selectionLayersBox(ctx.selection, "Timeline Selection") + "</div>" +
+            '<div class="field-help">' + (n ? "Each selected layer becomes one Item. Layers with foreign expressions are skipped." : "Select artwork layers in the Timeline, then Refresh.") + "</div>" +
+            '<div class="field-error" id="itemsError" hidden></div>' +
+            "</div>";
+    }
+    async function openAddItems(name, index) {
+        if (!name) { toast("error", "Choose a Switch first."); return; }
+        var sel = await loadSelection();
+        var at = parseInt(index, 10);
+        if (isNaN(at)) at = null;
+        App.addContext = { name: name, index: at, selection: sel };
+        openModal({
+            kicker: "Add Items",
+            title: "Add to “" + name + "”",
+            body: addItemsBody(),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn ghost" data-mact="empty-item">Add Empty Item</button>' +
+                '<button class="btn primary" data-mact="submit">Add Selected</button>',
+            actions: {
+                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Timeline Selection"); }),
+                "empty-item": function () {
+                    closeModal();
+                    performConfirmed("addItems", {
+                        name: App.addContext.name,
+                        insertAt: App.addContext.index,
+                        forceEmpty: true
+                    }, {
+                        onDone: function () { App.publish = null; render({ preserveScroll: true }); }
+                    });
+                },
+                "submit": async function () {
+                    var ctx = App.addContext;
+                    var ids = [];
+                    if (ctx.selection && ctx.selection.layers) for (var i = 0; i < ctx.selection.layers.length; i++) ids.push(ctx.selection.layers[i].id);
+                    if (!ids.length) { showFieldError("itemsError", "Select one or more artwork layers in the Timeline first."); return; }
+                    var payload = { name: ctx.name, layerIds: ids, insertAt: ctx.index };
+                    setModalBusy(true);
+                    var res = await perform("addItems", payload, { quiet: true });
+                    setModalBusy(false);
+                    if (res.confirm) {
+                        closeModal();
+                        confirmAction(res, "addItems", payload, {
+                            kicker: "Add Items",
+                            title: "Replace existing links?",
+                            onDone: function () { App.publish = null; render({ preserveScroll: true }); }
+                        });
+                        return;
+                    }
+                    if (res.error) { showFieldError("itemsError", res.error); return; }
+                    closeModal();
+                    App.publish = null;
+                    render({ preserveScroll: true });
+                    }
+            }
+        });
+    }
+    function addArtworkBody() {
+        var ctx = App.addContext;
+        return '<div class="modal-fields">' +
+            '<div class="modal-note">Selected layers will be linked to Item “' + esc(ctx.label) + "” of “" + esc(ctx.name) + "”.</div>" +
+            '<div class="field"><div class="field-row"><span class="field-label">Artwork layers</span><span class="spacer"></span>' +
+            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
+            selectionLayersBox(ctx.selection, "Timeline Selection") + "</div>" +
+            '<div class="field-error" id="artworkError" hidden></div>' +
+            "</div>";
+    }
+    async function openAddArtwork(name, index) {
+        var sw = findSwitch(name);
+        if (!sw || !sw.items[index]) { toast("error", "That Item is no longer available."); return; }
+        var sel = await loadSelection();
+        App.addContext = { name: name, index: index, label: sw.items[index].label, selection: sel };
+        openModal({
+            kicker: "Link Artwork",
+            title: "Add artwork to “" + sw.items[index].label + "”",
+            body: addArtworkBody(),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Link Selected</button>',
+            actions: {
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionLayersBox(s, "Timeline Selection"); }),
+                "submit": async function () {
+                    var ctx = App.addContext;
+                    var ids = [];
+                    if (ctx.selection && ctx.selection.layers) for (var i = 0; i < ctx.selection.layers.length; i++) ids.push(ctx.selection.layers[i].id);
+                    if (!ids.length) { showFieldError("artworkError", "Select artwork layers in the Timeline first."); return; }
+                    var payload = { name: ctx.name, index: ctx.index, layerIds: ids };
+                    setModalBusy(true);
+                    var res = await perform("addArtwork", payload, { quiet: true });
+                    setModalBusy(false);
+                    if (res.confirm) {
+                        closeModal();
+                        confirmAction(res, "addArtwork", payload, {
+                            kicker: "Link Artwork",
+                            title: "Replace existing links?",
+                            onDone: function () { render({ preserveScroll: true }); }
+                        });
+                        return;
+                    }
+                    if (res.error) { showFieldError("artworkError", res.error); return; }
+                    closeModal();
+                    render({ preserveScroll: true });
+                    }
+            }
+        });
+    }
+    function addColorBody() {
+        var ctx = App.addContext, sel = ctx.selection;
+        var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
+        var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
+        var unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
+        var consolidate = ctx.mode !== "layers";
+        return '<div class="modal-fields">' +
+            '<div class="field"><label class="field-label" for="colorName">Color name</label>' +
+            '<input id="colorName" class="input" data-autofocus type="text" value="' + escAttr(ctx.draftName || "Color") + '" autocomplete="off" spellcheck="false"></div>' +
+            '<div class="field"><span class="field-label">How should the colors be split?</span>' +
+            '<div class="mode-list" role="radiogroup" aria-label="Colour split mode">' +
+            '<button type="button" class="mode-card' + (consolidate ? " active" : "") + '" data-mact="color-mode" data-mode="properties" role="radio" aria-checked="' + (consolidate ? "true" : "false") + '">' +
+            '<span class="mode-top"><span class="mode-dot"></span><span class="mode-title">Consolidate</span>' +
+            '<span class="mode-count">' + plural(props.length, "link") + " → 1 control</span></span>" +
+            '<span class="mode-desc">Everything selected shares one master color. Selected fills, strokes, text colors and color properties.</span></button>' +
+            '<button type="button" class="mode-card' + (!consolidate ? " active" : "") + '" data-mact="color-mode" data-mode="layers" role="radio" aria-checked="' + (!consolidate ? "true" : "false") + '">' +
+            '<span class="mode-top"><span class="mode-dot"></span><span class="mode-title">Split by color</span>' +
+            '<span class="mode-count">' + plural(unique.length, "color") + " → " + plural(unique.length, "control") + "</span></span>" +
+            '<span class="mode-desc">Each distinct color in the selected shape layers keeps its own control.</span></button>' +
+            "</div>" +
+            '<div class="mode-note">' + (consolidate
+                ? (props.length ? (props.length === 1 ? "This property will follow one master color." : "These " + plural(props.length, "property", "properties") + " will all follow one master color.") : "Select color properties, fills or strokes first.")
+                : (unique.length ? plural(shapes.length, "shape layer") + " · " + plural(unique.length, "distinct color") + "." : "Select one or more Shape Layers first.")) + "</div></div>" +
+            '<div class="field">' + selectionColorsBox(sel, ctx.mode, ctx.mode === "layers" ? "Distinct colors" : "Selected colors") + "</div>" +
+            '<div class="field-error" id="colorError" hidden></div>' +
+            "</div>";
+    }
+    async function openAddColor(index) {
+        if (!App.state || !App.state.controller) { toast("error", "Choose a Master Control first."); return; }
+        var sel = await loadSelection();
+        App.addContext = { index: isNaN(index) ? null : index, selection: sel, mode: "properties", draftName: "Color" };
+        openModal({
+            title: "Create a Color",
+            body: addColorBody(),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Create Color</button>',
+            actions: {
+                "color-mode": function (el) {
+                    var ctx = App.addContext;
+                    ctx.draftName = inputValue("colorName") || ctx.draftName;
+                    ctx.mode = el.getAttribute("data-mode") === "layers" ? "layers" : "properties";
+                    updateModalBody(addColorBody());
+                },
+                "refresh-selection": makeSelectionRefresh(function (s) {
+                    return selectionColorsBox(s, App.addContext.mode, App.addContext.mode === "layers" ? "Shape Layers" : "Color Properties");
+                }),
+                "submit": async function () {
+                    var ctx = App.addContext, sel = ctx.selection;
+                    var name = inputValue("colorName").trim();
+                    if (!name) { showFieldError("colorError", "Enter a Color name."); return; }
+                    var payload = { name: name, mode: ctx.mode, propRefs: [], shapeLayerIds: [], insertAt: ctx.index };
+                    if (ctx.mode === "properties") {
+                        var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
+                        for (var i = 0; i < props.length; i++) payload.propRefs.push(props[i].ref);
+                        if (!payload.propRefs.length) {
+                            showFieldError("colorError", "Select one or more Color properties, Fills, Strokes, or groups containing solid colors.");
+                            return;
+                        }
+                    } else {
+                        var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
+                        for (var j = 0; j < shapes.length; j++) payload.shapeLayerIds.push(shapes[j].id);
+                        if (!payload.shapeLayerIds.length) {
+                            showFieldError("colorError", "Select one or more Shape Layers in the Timeline.");
+                            return;
+                        }
+                        if (sel.uniqueColors && sel.uniqueColors.length > 5) {
+                            showFieldError("colorError", "Automatic mode supports up to 5 unique colors. Select fewer Shape Layers.");
+                            return;
+                        }
+                    }
+                    setModalBusy(true);
+                    var res = await perform("createColor", payload, { quiet: true });
+                    setModalBusy(false);
+                    if (res.error) { showFieldError("colorError", res.error); return; }
+                    closeModal();
+                    finishAfterControlChange();
+                    }
+            }
+        });
+    }
+    function addColorLinksBody() {
+        var ctx = App.addContext;
+        return '<div class="modal-fields">' +
+            '<div class="field">' + selectionColorsBox(ctx.selection, "both", "Timeline Selection") + "</div>" +
+            '<div class="field-help">Select color properties, Fills/Strokes, or Shape Layers in the Timeline.</div>' +
+            '<div class="field-error" id="linksError" hidden></div>' +
+            "</div>";
+    }
+    async function openAddColorLinks(name) {
+        var sel = await loadSelection();
+        App.addContext = { name: name, selection: sel };
+        openModal({
+            kicker: "Color",
+            title: "Add to “" + name + "”",
+            body: addColorLinksBody(),
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Link Selected</button>',
+            actions: {
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "both", "Timeline Selection"); }),
+                "submit": async function () {
+                    var ctx = App.addContext, sel = ctx.selection;
+                    var payload = { name: ctx.name, propRefs: [], shapeLayerIds: [] };
+                    var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
+                    for (var i = 0; i < props.length; i++) payload.propRefs.push(props[i].ref);
+                    var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
+                    for (var j = 0; j < shapes.length; j++) payload.shapeLayerIds.push(shapes[j].id);
+                    if (!payload.propRefs.length && !payload.shapeLayerIds.length) {
+                        showFieldError("linksError", "Nothing is selected. Select color properties or Shape Layers in the Timeline.");
+                        return;
+                    }
+                    setModalBusy(true);
+                    var res = await perform("addColors", payload, { quiet: true });
+                    setModalBusy(false);
+                    if (res.confirm) {
+                        closeModal();
+                        confirmAction(res, "addColors", payload, {
+                            kicker: "Link Colors",
+                            title: "Replace existing links?",
+                            onDone: function () { render({ preserveScroll: true }); }
+                        });
+                        return;
+                    }
+                    if (res.error) { showFieldError("linksError", res.error); return; }
+                    closeModal();
+                    render({ preserveScroll: true });
+                    }
+            }
+        });
+    }
+    function openSpill(name) {
+        openModal({
+            kicker: "Color",
+            title: "Spill “" + name + "”",
+            body: '<p class="modal-message">Apply this master color to the color properties selected in the Timeline.</p>' +
+                '<div class="modal-note">Select fills, strokes, or color properties first. Properties that already have expressions are skipped.</div>',
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Spill Color</button>',
+            actions: {
+                submit: async function () {
+                    setModalBusy(true);
+                    var res = await perform("spillColor", { name: name }, { quiet: true });
+                    setModalBusy(false);
+                    if (res.ok) {
+                        closeModal();
+                        render({ preserveScroll: true });
+                    } else if (res.error) {
+                        toast("error", res.error);
+                    }
+                }
+            }
+        });
+    }
+    function openCombine(name) {
+        var others = [];
+        var list = App.state.colors || [];
+        for (var i = 0; i < list.length; i++) if (list[i].name !== name) others.push(list[i].name);
+        if (!others.length) {
+            openModal({
+                kicker: "Color",
+                title: "Nothing to combine",
+                body: '<p class="modal-message">“' + esc(name) + "” is the only Color on this Master Control.</p>" +
+                    '<div class="modal-note">Create another Color first, then combine one into the other.</div>',
+                footer: '<button class="btn primary" data-mact="close">Close</button>'
+            });
+            return;
+        }
+        var options = "";
+        for (var j = 0; j < others.length; j++) {
+            options += '<option value="' + escAttr(others[j]) + '">' + esc(others[j]) + "</option>";
+        }
+        openModal({
+            kicker: "Color",
+            title: "Combine into “" + name + "”",
+            body: '<div class="field"><label class="field-label" for="combineSource">Color to combine</label>' +
+                '<select id="combineSource" class="input" data-autofocus>' + options + "</select>" +
+                '<div class="field-help">Every property linked to the source Color is moved to “' + esc(name) + '”, and the source Color is removed.</div></div>' +
+                '<div class="modal-note danger">' + esc(name) + " keeps its current color value.</div>",
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn danger" data-mact="submit">Combine Colors</button>',
+            actions: {
+                submit: async function () {
+                    var source = inputValue("combineSource");
+                    if (!source) return;
+                    setModalBusy(true);
+                    var res = await perform("combineColor", { source: source, destination: name, force: true }, { quiet: true });
+                    setModalBusy(false);
+                    if (res.ok) {
+                        closeModal();
+                        render({ preserveScroll: true });
+                    } else if (res.error) {
+                        toast("error", res.error);
+                    }
+                }
+            }
+        });
+    }
+
+    /* ---------------- Publish flows ---------------- */
+    async function loadPublish() {
+        if (!App.state || !App.state.controller) return;
+        var res = await perform("publishStatus", { targetId: App.targetId }, { silent: true, quiet: true });
+        if (res.ok) {
+            App.publish = res.res;
+        } else {
+            App.publish = { entries: [], targets: App.state.targets || [], pushedCount: 0, eligibleCount: 0, totalCount: 0, target: null };
+            if (res.error) toast("error", res.error);
+        }
+        if (App.page === "publish") render({ preserveScroll: true });
+    }
+    function openPublish() {
+        if (!App.state || !App.state.controller) return;
+        App.page = "publish";
+        App.detail = null;
+        App.publish = null;
+        render({ preserveScroll: false });
+    }
+    async function pushEntry(el) {
+        var name = el.getAttribute("data-name");
+        var payload = {
+            name: name,
+            effectIndex: el.getAttribute("data-effect-index"),
+            matchName: el.getAttribute("data-match"),
+            targetId: App.targetId
+        };
+        var res = await perform("publish", payload, { quiet: true });
+        if (res.ok) {
+            App.publish = null;
+            await loadPublish();
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
+    async function pushAll() {
+        var res = await perform("publish", { all: true, targetId: App.targetId }, { quiet: true });
+        if (res.ok) {
+            App.publish = null;
+            await loadPublish();
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
+    async function pushControl(name) {
+        var res = await perform("publish", { name: name, targetId: App.targetId }, { quiet: true });
+        if (res.ok) {
+            App.publish = null;
+            render({ preserveScroll: true });
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
+    async function openEssentialGraphics() {
+        var res = await perform("openInEG", { targetId: App.targetId }, { silent: true, quiet: true });
+        if (res.error) toast("error", res.error);
+    }
+
+    /* ---------------- Menus ---------------- */
+    function openControlMenu(el) {
+        var name = el.getAttribute("data-name");
+        var kind = el.getAttribute("data-kind");
+        var items = [
+            { header: name },
+            { label: "Open", icon: kind === "color" ? "palette" : "sliders", action: "open-control", attrs: { name: name, kind: kind } },
+            { label: "Push to Essential Graphics", icon: "upload", action: "push-control", attrs: { name: name, kind: kind } },
+            { label: "Show in Effect Controls", icon: "panel", action: "focus-control", attrs: { name: name } },
+            { sep: true },
+            { label: kind === "color" ? "Add linked properties" : "Rename Switch", icon: kind === "color" ? "link" : "pencil", action: kind === "color" ? "color-add-links" : "switch-rename", attrs: { name: name } },
+            { label: kind === "color" ? "Rename Color" : "Select artwork", icon: kind === "color" ? "pencil" : "cursor", action: kind === "color" ? "color-rename" : "switch-select-artwork", attrs: { name: name } },
+            { sep: true },
+            { label: kind === "color" ? "Remove Color" : "Remove Switch", icon: "trash", action: kind === "color" ? "color-remove" : "switch-remove", attrs: { name: name }, danger: true }
+        ];
+        openMenu(el, items);
+    }
+    function openSwitchMenu(anchor, name) {
+        openMenu(anchor, [
+            { header: "Switch" },
+            { label: "Rename Switch", icon: "pencil", action: "switch-rename", attrs: { name: name } },
+            { label: "Select linked artwork", icon: "cursor", action: "switch-select-artwork", attrs: { name: name } },
+            { label: "Add Items", icon: "plus", action: "add-items", attrs: { name: name, index: "9999" } },
+            { sep: true },
+            { label: "Push to Essential Graphics", icon: "upload", action: "push-control", attrs: { name: name, kind: "switch" } },
+            { sep: true },
+            { label: "Remove Switch", icon: "trash", action: "switch-remove", attrs: { name: name }, danger: true }
+        ]);
+    }
+    function openColorMenu(anchor, name) {
+        openMenu(anchor, [
+            { header: "Color" },
+            { label: "Rename Color", icon: "pencil", action: "color-rename", attrs: { name: name } },
+            { label: "Add linked properties", icon: "link", action: "color-add-links", attrs: { name: name } },
+            { label: "Spill color…", icon: "droplet", action: "color-spill", attrs: { name: name } },
+            { label: "Combine into…", icon: "merge", action: "color-combine", attrs: { name: name } },
+            { label: "Select linked layers", icon: "cursor", action: "color-select-layers", attrs: { name: name } },
+            { sep: true },
+            { label: "Push to Essential Graphics", icon: "upload", action: "push-control", attrs: { name: name, kind: "color" } },
+            { sep: true },
+            { label: "Remove Color", icon: "trash", action: "color-remove", attrs: { name: name }, danger: true }
+        ]);
+    }
+
+    /* ---------------- Inline actions ---------------- */
+    function openControl(name, kind) {
+        if (!name) return;
+        if (kind === "color") {
+            if (!findColor(name)) return;
+            App.page = "color";
+        } else {
+            if (!findSwitch(name)) return;
+            App.page = "switch";
+        }
+        App.detail = name;
+        App.dirtyColor = false;
+        render({ preserveScroll: false });
+    }
+    function openSwitchRename(name) {
+        if (!findSwitch(name)) return;
+        modalPrompt({
+            kicker: "Switch",
+            title: "Rename Switch",
+            label: "Switch name",
+            value: name,
+            submitLabel: "Rename",
+            note: "Linked artwork and published Essential Graphics names are updated to match.",
+            onSubmit: async function (value) {
+                var res = await perform("renameSwitch", { name: name, to: value }, { quiet: true });
+                if (res.error) { showFieldError("promptError", res.error); return false; }
+                App.page = "switch";
+                App.detail = value;
+                return true;
+            }
+        });
+    }
+    function openColorRename(name) {
+        if (!findColor(name)) return;
+        modalPrompt({
+            kicker: "Color",
+            title: "Rename Color",
+            label: "Color name",
+            value: name,
+            submitLabel: "Rename",
+            note: "Linked properties and published Essential Graphics names are updated to match.",
+            onSubmit: async function (value) {
+                var res = await perform("renameColor", { name: name, to: value }, { quiet: true });
+                if (res.error) { showFieldError("promptError", res.error); return false; }
+                App.page = "color";
+                App.detail = value;
+                return true;
+            }
+        });
+    }
+    function openItemRename(name, index) {
+        var sw = findSwitch(name);
+        var item = sw && sw.items[index];
+        if (!item) return;
+        modalPrompt({
+            kicker: "Item " + (index + 1),
+            title: "Rename Item",
+            label: "Item name",
+            value: item.label,
+            submitLabel: "Rename",
+            note: sw.type === "slider" ? "A Slider Switch shows this name as a reference only." : "The Drop-down Item list is updated immediately.",
+            onSubmit: async function (value) {
+                var res = await perform("renameItem", { name: name, index: index, label: value }, { quiet: true });
+                if (res.error) { showFieldError("promptError", res.error); return false; }
+                return true;
+            }
+        });
+    }
+    function colorEditorDraft() {
+        var r = clamp(Math.round(Number(inputValue("colorR")) || 0), 0, 255);
+        var g = clamp(Math.round(Number(inputValue("colorG")) || 0), 0, 255);
+        var b = clamp(Math.round(Number(inputValue("colorB")) || 0), 0, 255);
+        return { r: r, g: g, b: b, hex: rgbToHex([r / 255, g / 255, b / 255]).toUpperCase() };
+    }
+    function colorEditorRgb() {
+        return {
+            r: clamp(Math.round(Number(inputValue("colorR")) || 0), 0, 255),
+            g: clamp(Math.round(Number(inputValue("colorG")) || 0), 0, 255),
+            b: clamp(Math.round(Number(inputValue("colorB")) || 0), 0, 255)
+        };
+    }
+    function setColorField(id, value) {
+        var el = document.getElementById(id);
+        if (el && el !== document.activeElement) el.value = clamp(Math.round(value), 0, 255);
+    }
+    function refreshColorPicker(r, g, b) {
+        var hsv = rgbToHsv(r, g, b),
+            hex = rgbToHex([r / 255, g / 255, b / 255]).toUpperCase(),
+            hexEl = document.getElementById("colorHex"),
+            preview = document.getElementById("colorPreview"),
+            sv = document.getElementById("colorSV"),
+            knob = document.getElementById("colorKnob"),
+            hueKnob = document.getElementById("colorHueKnob"),
+            applyBtn = document.getElementById("colorApply");
+        if (hexEl) { hexEl.value = hex; hexEl.classList.remove("invalid"); }
+        if (preview) preview.style.background = hex;
+        if (sv) sv.style.background = "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(" + Math.round(hsv.h) + ", 100%, 50%))";
+        if (knob) { knob.style.left = (hsv.s * 100) + "%"; knob.style.top = ((1 - hsv.v) * 100) + "%"; }
+        if (hueKnob) hueKnob.style.top = ((hsv.h / 360) * 100) + "%";
+        if (applyBtn) applyBtn.disabled = false;
+    }
+    function syncColorEditor(sourceId) {
+        var hexEl = document.getElementById("colorHex");
+        if (!hexEl) return;
+        if (sourceId === "colorHex") {
+            var rgb = hexToRgb(hexEl.value.trim());
+            if (!rgb) { hexEl.classList.add("invalid"); return; }
+            var r = Math.round(rgb[0] * 255), g = Math.round(rgb[1] * 255), b = Math.round(rgb[2] * 255);
+            setColorField("colorR", r);
+            setColorField("colorG", g);
+            setColorField("colorB", b);
+            refreshColorPicker(r, g, b);
+        } else {
+            var c = colorEditorRgb();
+            refreshColorPicker(c.r, c.g, c.b);
+        }
+    }
+    function updateColorFromPointer(e) {
+        var sv = document.getElementById("colorSV"), hue = document.getElementById("colorHue");
+        if (!sv || !hue || !App.colorDrag) return;
+        var c = colorEditorRgb(), hsv = rgbToHsv(c.r, c.g, c.b);
+        if (App.colorDrag === "sv") {
+            var sr = sv.getBoundingClientRect();
+            hsv.s = clamp((e.clientX - sr.left) / Math.max(1, sr.width), 0, 1);
+            hsv.v = clamp(1 - (e.clientY - sr.top) / Math.max(1, sr.height), 0, 1);
+        } else {
+            var hr = hue.getBoundingClientRect();
+            hsv.h = clamp((e.clientY - hr.top) / Math.max(1, hr.height), 0, 1) * 360;
+        }
+        var out = hsvToRgb(hsv.h, hsv.s, hsv.v);
+        setColorField("colorR", out[0]);
+        setColorField("colorG", out[1]);
+        setColorField("colorB", out[2]);
+        refreshColorPicker(out[0], out[1], out[2]);
+    }
+
+    async function applyColorValue(name) {
+        var draft = colorEditorDraft();
+        var res = await perform("setColor", {
+            name: name,
+            r: draft.r / 255,
+            g: draft.g / 255,
+            b: draft.b / 255
+        }, { quiet: true });
+        if (res.ok) {
+            render({ preserveScroll: true });
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
+    function colorLink(name, index) {
+        var co = findColor(name);
+        return co && co.links && co.links[index] ? co.links[index] : null;
+    }
+    function toastSelected(message) {
+        toast("info", message);
+    }
+
+    function startInlineRename(el) {
+        if (!el || el.querySelector("input")) return;
+        var kind = el.getAttribute("data-rename-kind");
+        var name = el.getAttribute("data-name") || "";
+        var index = el.getAttribute("data-index");
+        var oldValue = el.getAttribute("data-value") || el.textContent;
+        var input = document.createElement("input");
+        input.className = "inline-rename";
+        input.type = "text";
+        input.value = oldValue;
+        input.setAttribute("spellcheck", "false");
+        el.classList.add("editing");
+        el.textContent = "";
+        el.appendChild(input);
+        App.inlineEditing = true;
+        var done = false;
+        function finish(commit) {
+            if (done) return;
+            done = true;
+            App.inlineEditing = false;
+            var next = String(input.value || "").trim();
+            el.classList.remove("editing");
+            if (!commit || !next || next === oldValue) { el.textContent = oldValue; return; }
+            el.textContent = next;
+            renameInline(kind, name, index, next);
+        }
+        input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); finish(true); }
+            else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        });
+        input.addEventListener("blur", function () { finish(true); });
+        input.addEventListener("click", function (e) { e.stopPropagation(); });
+        input.addEventListener("mousedown", function (e) { e.stopPropagation(); });
+        setTimeout(function () { try { input.focus(); input.select(); } catch (ignore) {} }, 20);
+    }
+    function renameInline(kind, name, index, next) {
+        var action = null, payload = null;
+        if (kind === "controller") { action = "renameController"; payload = { name: next }; }
+        else if (kind === "switch") { action = "renameSwitch"; payload = { name: name, to: next }; }
+        else if (kind === "color") { action = "renameColor"; payload = { name: name, to: next }; }
+        else if (kind === "item") { action = "renameItem"; payload = { name: name, index: Number(index), label: next }; }
+        if (!action) return;
+        perform(action, payload, { silent: true, quiet: true }).then(function (res) {
+            if (res.ok) render({ preserveScroll: true });
+            else if (res.error) { toast("error", res.error); render({ preserveScroll: true }); }
+        });
+    }
+
+    async function renderThumbnails(name, index) {
+        if (App.thumbBusy) return;
+        var sw = findSwitch(name);
+        if (!sw) return;
+        App.thumbBusy = name;
+        render({ preserveScroll: true });
+        var payload = { name: name };
+        if (index !== undefined && index !== null && !isNaN(index)) payload.index = index;
+        var res = await perform("renderSwitchThumbnails", payload, { quiet: true, silent: true });
+        App.thumbBusy = null;
+        if (res.ok) {
+            var entry = thumbCache(sw), files = (res.res && res.res.files) || [];
+            for (var i = 0; i < files.length; i++) entry.files[files[i].index] = { path: files[i].path, crop: files[i].crop || null };
+            render({ preserveScroll: true });
+        } else {
+            toast("error", res.error || "Could not render thumbnails.");
+            render({ preserveScroll: true });
+        }
+    }
+
+    var ACTIONS = {
+        "retry-boot": function () { boot(); },
+        "refresh-state": function () { refreshState({ preserveScroll: true }); },
+        "new-controller": function () { openNewController(); },
+        "adopt-controller": function () { openAdopt(); },
+        "load-controller": function (el) { switchController(el.getAttribute("data-id")); },
+        "load-controller-selected": async function () {
+            var res = await perform("loadController", {}, { silent: true, quiet: true });
+            if (res.ok) {
+                toast("success", (res.res && res.res.message) || "Master Control loaded.");
+                render({ preserveScroll: true });
+            } else if (res.error) toast("error", res.error);
+        },
+        "inline-rename": function (el) { startInlineRename(el); },
+        "switch-view": function (el) {
+            App.switchView = el.getAttribute("data-view") === "board" ? "board" : "list";
+            render({ preserveScroll: true });
+        },
+        "thumb-render": function (el) { renderThumbnails(el.getAttribute("data-name")); },
+        "thumb-refresh": function (el) { renderThumbnails(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10)); },
+        "thumb-key": async function (el) {
+            var res = await perform("keySwitch", {
+                name: el.getAttribute("data-name"),
+                index: parseInt(el.getAttribute("data-index"), 10)
+            }, { quiet: true, silent: true });
+            if (res.ok) toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
+            else if (res.error) toast("error", res.error);
+        },
+        "controller-picker": function (el) { openControllerPicker(el); },
+        "controller-menu": function (el) { openControllerMenu(el); },
+        "controller-rename": function () { openControllerRename(); },
+        "controller-repair": async function () {
+            var res = await perform("repairSelected", {}, { quiet: true });
+            if (res.ok) render({ preserveScroll: true });
+            else if (res.error) toast("error", res.error);
+        },
+        "controller-remove": async function () {
+            await performConfirmed("removeController", {}, {
+                kicker: "Master Control",
+                title: "Remove Master Control",
+                onDone: function () {
+                    App.page = "workspace";
+                    App.detail = null;
+                    App.publish = null;
+                    render({ preserveScroll: false });
+                }
+            });
+        },
+        "select-controller": async function () {
+            var res = await perform("selectController", {}, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Master Control selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "reveal-controller": async function () {
+            var res = await perform("revealController", {}, { silent: true, quiet: true });
+            if (res.error) toast("error", res.error);
+        },
+        "add-control": function (el) { openAddControl(el.getAttribute("data-index")); },
+        "add-switch": function (el) { openAddSwitch(parseInt(el.getAttribute("data-index"), 10)); },
+        "add-color": function (el) { openAddColor(parseInt(el.getAttribute("data-index"), 10)); },
+        "open-control": function (el) { openControl(el.getAttribute("data-name"), el.getAttribute("data-kind")); },
+        "control-menu": function (el) { openControlMenu(el); },
+        "back": function () {
+            App.page = "workspace";
+            App.detail = null;
+            App.dirtyColor = false;
+            render({ preserveScroll: false });
+        },
+        "switch-menu": function (el) { openSwitchMenu(el, el.getAttribute("data-name")); },
+        "color-menu": function (el) { openColorMenu(el, el.getAttribute("data-name")); },
+        "switch-type": async function (el) {
+            var name = el.getAttribute("data-name");
+            var type = el.getAttribute("data-type");
+            var sw = findSwitch(name);
+            if (!sw || sw.type === type) return;
+            await performConfirmed("convertSwitch", { name: name, type: type }, {
+                kicker: "Switch Type",
+                title: "Convert Switch type",
+                confirmLabel: "Convert",
+                onDone: function () { render({ preserveScroll: true }); }
+            });
+        },
+        "switch-rename": function (el) { openSwitchRename(el.getAttribute("data-name")); },
+        "color-rename": function (el) { openColorRename(el.getAttribute("data-name")); },
+        "switch-remove": async function (el) {
+            await performConfirmed("removeSwitch", { name: el.getAttribute("data-name") }, {
+                kicker: "Switch",
+                title: "Remove Switch",
+                onDone: function () {
+                    App.page = "workspace";
+                    App.detail = null;
+                    App.publish = null;
+                    render({ preserveScroll: false });
+                }
+            });
+        },
+        "color-remove": async function (el) {
+            await performConfirmed("removeColor", { name: el.getAttribute("data-name") }, {
+                kicker: "Color",
+                title: "Remove Color",
+                onDone: function () {
+                    App.page = "workspace";
+                    App.detail = null;
+                    App.publish = null;
+                    render({ preserveScroll: false });
+                }
+            });
+        },
+        "switch-select-artwork": async function (el) {
+            var res = await perform("selectSwitchArtwork", { name: el.getAttribute("data-name") }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Linked artwork selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "add-items": function (el) {
+            var name = el.getAttribute("data-name");
+            var sw = findSwitch(name);
+            if (!sw) return;
+            var at = parseInt(el.getAttribute("data-index"), 10);
+            if (isNaN(at) || at > sw.items.length) at = sw.items.length;
+            openAddItems(name, at);
+        },
+        "item-toggle": function (el) {
+            var name = el.getAttribute("data-name");
+            var index = el.getAttribute("data-index");
+            var key = name + "\u0000" + index;
+            App.expanded[key] = !App.expanded[key];
+            render({ preserveScroll: true });
+        },
+        "item-select": async function (el) {
+            var res = await perform("selectArtwork", {
+                name: el.getAttribute("data-name"),
+                index: parseInt(el.getAttribute("data-index"), 10)
+            }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Artwork selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "artwork-select": async function (el) {
+            var res = await perform("selectLayer", { layerId: Number(el.getAttribute("data-layer-id")) }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Artwork selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "item-rename": function (el) {
+            openItemRename(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10));
+        },
+        "item-remove": async function (el) {
+            await performConfirmed("removeItem", {
+                name: el.getAttribute("data-name"),
+                index: parseInt(el.getAttribute("data-index"), 10)
+            }, {
+                kicker: "Item",
+                title: "Remove Item",
+                onDone: function () {
+                    App.expanded = {};
+                    render({ preserveScroll: true });
+                }
+            });
+        },
+        "item-add-artwork": function (el) {
+            openAddArtwork(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10));
+        },
+        "unlink-artwork": async function (el) {
+            var res = await perform("unlinkArtwork", {
+                name: el.getAttribute("data-name"),
+                index: parseInt(el.getAttribute("data-index"), 10),
+                layerId: Number(el.getAttribute("data-layer"))
+            }, { quiet: true });
+            if (res.ok) render({ preserveScroll: true });
+            else if (res.error) toast("error", res.error);
+        },
+        "color-apply": function (el) { applyColorValue(el.getAttribute("data-name")); },
+        "color-add-links": function (el) { openAddColorLinks(el.getAttribute("data-name")); },
+        "color-spill": function (el) { openSpill(el.getAttribute("data-name")); },
+        "color-combine": function (el) { openCombine(el.getAttribute("data-name")); },
+        "color-merge-start": function () {},
+        "color-select-layers": async function (el) {
+            var res = await perform("selectColorLinks", { name: el.getAttribute("data-name") }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Linked layers selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "color-unlink": async function (el) {
+            var name = el.getAttribute("data-name");
+            var link = colorLink(name, parseInt(el.getAttribute("data-index"), 10));
+            if (!link) return;
+            var res = await perform("unlinkColor", { name: name, ref: link.ref }, { quiet: true });
+            if (res.ok) render({ preserveScroll: true });
+            else if (res.error) toast("error", res.error);
+        },
+        "color-select-prop": async function (el) {
+            var name = el.getAttribute("data-name");
+            var link = colorLink(name, parseInt(el.getAttribute("data-index"), 10));
+            if (!link) return;
+            var res = await perform("selectColorProperty", { ref: link.ref }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Property selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "push-control": function (el) { pushControl(el.getAttribute("data-name")); },
+        "focus-control": async function (el) {
+            var res = await perform("focusEffect", { name: el.getAttribute("data-name") }, { silent: true, quiet: true });
+            if (res.error) toast("error", res.error);
+        },
+        "push-entry": function (el) { pushEntry(el); },
+        "publish-all": function () { pushAll(); },
+        "publish-page": function () { openPublish(); },
+        "publish-refresh": function () { App.publish = null; loadPublish(); },
+        "open-eg": function () { openEssentialGraphics(); },
+        "clear-search": function () {
+            App.search = "";
+            App.pendingFocus = "#controlSearch";
+            render({ preserveScroll: true });
+        }
+    };
+
+    /* ---------------- Tooltips ---------------- */
+    var tipTimer = null, tipEl = null;
+    function hideTip() {
+        clearTimeout(tipTimer);
+        tipTimer = null;
+        var host = $("#tooltipHost");
+        if (host) host.hidden = true;
+        tipEl = null;
+    }
+    function showTip(el) {
+        var host = $("#tooltipHost");
+        var text = el.getAttribute("data-tip");
+        if (!host || !text) return;
+        tipEl = el;
+        host.textContent = text;
+        host.hidden = false;
+        var r = el.getBoundingClientRect();
+        var tw = host.offsetWidth, th = host.offsetHeight;
+        var left = clamp(r.left + r.width / 2 - tw / 2, 6, Math.max(6, window.innerWidth - tw - 6));
+        var top = r.bottom + 6;
+        if (top + th > window.innerHeight - 6) top = Math.max(6, r.top - th - 6);
+        host.style.left = Math.round(left) + "px";
+        host.style.top = Math.round(top) + "px";
+    }
+
+    /* ---------------- Drag and drop ---------------- */
+    var drag = null;
+    var pendingDrag = null;
+    var suppressClickUntil = 0;
+    function clearDrag() {
+        if (drag && drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+        if (drag && drag.card) drag.card.classList.remove("dragging");
+        if (drag && drag.placeholder && drag.placeholder.parentNode) drag.placeholder.parentNode.removeChild(drag.placeholder);
+        $$(".drop-slot.active").forEach(function (s) { s.classList.remove("active"); });
+        document.body.classList.remove("is-dragging");
+        drag = null;
+    }
+    function placeDropPlaceholder() {
+        if (!drag || !drag.placeholder) return;
+        var container = drag.card.parentNode;
+        var selector = drag.kind === "control" ? ".control-card" : ".item-card";
+        var all = container.querySelectorAll(selector), cards = [], i;
+        for (i = 0; i < all.length; i++) if (all[i] !== drag.card) cards.push(all[i]);
+        var k = 0;
+        while (k < cards.length) {
+            var r = cards[k].getBoundingClientRect();
+            if (drag.lastY > r.top + r.height / 2) { k++; continue; }
+            break;
+        }
+        drag.dropIndex = k;
+        var ref = cards[k] || null;
+        if (ref) {
+            if (drag.placeholder.nextSibling !== ref || drag.placeholder.parentNode !== container) container.insertBefore(drag.placeholder, ref);
+        } else if (drag.placeholder.parentNode !== container) {
+            container.appendChild(drag.placeholder);
+        } else if (drag.placeholder !== container.lastChild) {
+            container.appendChild(drag.placeholder);
+        }
+    }
+    function beginDragGhost() {
+        if (!drag) return;
+        var card = drag.handle.closest(drag.kind === "control" ? ".control-card" : ".item-card");
+        if (!card) return;
+        var rect = card.getBoundingClientRect();
+        drag.card = card;
+        drag.offsetX = drag.startX - rect.left;
+        drag.offsetY = drag.startY - rect.top;
+        var ghost = card.cloneNode(true);
+        ghost.classList.add("drag-ghost");
+        ghost.classList.remove("dragging");
+        var body = ghost.querySelector(".item-body");
+        if (body) body.parentNode.removeChild(body);
+        ghost.style.width = Math.max(160, rect.width - 14) + "px";
+        ghost.style.left = rect.left + "px";
+        ghost.style.top = rect.top + "px";
+        document.body.appendChild(ghost);
+        drag.ghost = ghost;
+        var placeholder = document.createElement("div");
+        placeholder.className = "drag-placeholder";
+        placeholder.textContent = "Drop here";
+        drag.placeholder = placeholder;
+        drag.dropIndex = drag.index;
+        card.parentNode.insertBefore(placeholder, card);
+        card.classList.add("dragging");
+        document.body.classList.add("is-dragging");
+        hideTip();
+    }
+
+    /* ---------------- Artwork drag between Items ---------------- */
+    var artworkDrag = null;
+    function clearArtworkDrag() {
+        if (artworkDrag && artworkDrag.ghost && artworkDrag.ghost.parentNode) artworkDrag.ghost.parentNode.removeChild(artworkDrag.ghost);
+        $$(".item-card.art-drop-target").forEach(function (c) { c.classList.remove("art-drop-target"); });
+        document.body.classList.remove("is-artwork-dragging");
+        artworkDrag = null;
+    }
+    function artworkTargetCard(x, y, from) {
+        var el = document.elementFromPoint(x, y);
+        var card = el && el.closest ? el.closest(".item-card") : null;
+        if (!card) return null;
+        if (parseInt(card.getAttribute("data-item-index"), 10) === from) return null;
+        return card;
+    }
+    function beginArtworkDrag(e) {
+        if (artworkDrag) return;
+        var row = e.target.closest ? e.target.closest(".art-row") : null;
+        if (!row || e.target.closest('[data-action="unlink-artwork"]')) return;
+        var card = row.closest(".item-card");
+        if (!card) return;
+        artworkDrag = {
+            name: row.getAttribute("data-name") || card.getAttribute("data-switch"),
+            from: parseInt(card.getAttribute("data-item-index"), 10),
+            layerId: Number(row.getAttribute("data-layer")),
+            label: row.getAttribute("data-art-name") || "Artwork",
+            startX: e.clientX,
+            startY: e.clientY,
+            active: false,
+            ghost: null
+        };
+    }
+    function updateArtworkDrag(e) {
+        if (!artworkDrag) return;
+        if (!artworkDrag.active) {
+            if (Math.abs(e.clientX - artworkDrag.startX) < 5 && Math.abs(e.clientY - artworkDrag.startY) < 5) return;
+            artworkDrag.active = true;
+            var ghost = document.createElement("div");
+            ghost.className = "art-drag-ghost";
+            ghost.textContent = artworkDrag.label;
+            document.body.appendChild(ghost);
+            artworkDrag.ghost = ghost;
+            document.body.classList.add("is-artwork-dragging");
+        }
+        if (artworkDrag.ghost) {
+            artworkDrag.ghost.style.left = Math.round(e.clientX + 12) + "px";
+            artworkDrag.ghost.style.top = Math.round(e.clientY + 10) + "px";
+        }
+        var card = artworkTargetCard(e.clientX, e.clientY, artworkDrag.from);
+        $$(".item-card.art-drop-target").forEach(function (c) { if (c !== card) c.classList.remove("art-drop-target"); });
+        if (card) card.classList.add("art-drop-target");
+        if (e.cancelable) e.preventDefault();
+    }
+    async function finishArtworkDrag(e) {
+        if (!artworkDrag) return;
+        var d = artworkDrag;
+        if (!d.active) { clearArtworkDrag(); return; }
+        var card = artworkTargetCard(e.clientX, e.clientY, d.from);
+        var to = card ? parseInt(card.getAttribute("data-item-index"), 10) : null;
+        clearArtworkDrag();
+        suppressClickUntil = Date.now() + 400;
+        if (to === null || to === d.from) return;
+        var res = await perform("moveArtwork", { name: d.name, from: d.from, to: to, layerId: d.layerId }, { quiet: true, silent: true });
+        if (res.ok) {
+            toast("success", (res.res && res.res.message) || "Moved artwork.");
+            render({ preserveScroll: true });
+        } else if (res.error) toast("error", res.error);
+    }
+
+    /* ---------------- Colour merge gesture ---------------- */
+    var mergeDrag = null;
+    function ensureMergeLayer() {
+        var svg = document.getElementById("mergeLayer");
+        if (!svg) {
+            svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("id", "mergeLayer");
+            svg.setAttribute("class", "merge-layer");
+            svg.setAttribute("hidden", "hidden");
+            var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("id", "mergePath");
+            var dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            dot.setAttribute("id", "mergeDot");
+            dot.setAttribute("r", "4");
+            svg.appendChild(path);
+            svg.appendChild(dot);
+            document.body.appendChild(svg);
+        }
+        return svg;
+    }
+    function drawMergeLine(x1, y1, x2, y2) {
+        var svg = ensureMergeLayer();
+        svg.removeAttribute("hidden");
+        var path = svg.querySelector("#mergePath"), dot = svg.querySelector("#mergeDot"), mid = (x1 + x2) / 2;
+        path.setAttribute("d", "M" + x1 + " " + y1 + " C " + mid + " " + y1 + ", " + mid + " " + y2 + ", " + x2 + " " + y2);
+        dot.setAttribute("cx", x2);
+        dot.setAttribute("cy", y2);
+    }
+    function mergeTargetCard(x, y, sourceName) {
+        var el = document.elementFromPoint(x, y);
+        var card = el && el.closest ? el.closest('.control-card[data-kind="color"]') : null;
+        if (!card || card.getAttribute("data-name") === sourceName) return null;
+        return card;
+    }
+    function clearMergeDrag() {
+        mergeDrag = null;
+        document.body.classList.remove("merge-dragging");
+        $$(".control-card.merge-target").forEach(function (c) { c.classList.remove("merge-target"); });
+        var svg = document.getElementById("mergeLayer");
+        if (svg) svg.setAttribute("hidden", "hidden");
+    }
+    function beginMergeDrag(e) {
+        var btn = e.target.closest ? e.target.closest('[data-action="color-merge-start"]') : null;
+        if (!btn) return false;
+        var card = btn.closest(".control-card");
+        if (!card) return false;
+        var rect = btn.getBoundingClientRect();
+        mergeDrag = { source: btn.getAttribute("data-name"), x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        document.body.classList.add("merge-dragging");
+        drawMergeLine(mergeDrag.x, mergeDrag.y, e.clientX, e.clientY);
+        return true;
+    }
+    function updateMergeDrag(e) {
+        if (!mergeDrag) return;
+        drawMergeLine(mergeDrag.x, mergeDrag.y, e.clientX, e.clientY);
+        var card = mergeTargetCard(e.clientX, e.clientY, mergeDrag.source);
+        $$(".control-card.merge-target").forEach(function (c) { if (c !== card) c.classList.remove("merge-target"); });
+        if (card) card.classList.add("merge-target");
+    }
+    function finishMergeDrag(e) {
+        if (!mergeDrag) return;
+        var source = mergeDrag.source;
+        var card = mergeTargetCard(e.clientX, e.clientY, source);
+        var target = card ? card.getAttribute("data-name") : null;
+        clearMergeDrag();
+        if (!target || target === source) return;
+        openMergeConfirm(source, target);
+    }
+    function openMergeConfirm(source, target) {
+        openModal({
+            kicker: "Color",
+            title: "Combine colors",
+            body: '<p class="modal-message">Combine “' + esc(source) + '” into “' + esc(target) + '”?</p>' +
+                '<div class="modal-note">Linked properties move to “' + esc(target) + '”. “' + esc(source) + '” is removed.</div>',
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Combine</button>',
+            actions: {
+                submit: async function () {
+                    setModalBusy(true);
+                    var res = await perform("combineColor", { destination: target, source: source, force: true }, { quiet: true });
+                    setModalBusy(false);
+                    if (res.ok) { closeModal(); render({ preserveScroll: true }); }
+                    else if (res.error) toast("error", res.error);
+                }
+            }
+        });
+    }
+
+    /* ---------------- Events ---------------- */
+    function bindEvents() {
+        function dragCandidateFrom(target) {
+            if (!target || !target.closest || App.modal || App.menu || App.search) return null;
+            var card = target.closest(".control-card, .item-card");
+            if (!card) return null;
+            if (!target.closest("[data-drag-handle]") && target.closest(".item-body")) return null;
+            var grip = target.closest("[data-drag-handle]");
+            if (!grip && target.closest("button, a, input, textarea, select")) return null;
+            var isControl = card.classList.contains("control-card");
+            return {
+                handle: grip || card,
+                card: card,
+                kind: isControl ? "control" : "item",
+                index: parseInt(isControl ? card.getAttribute("data-index") : card.getAttribute("data-item-index"), 10),
+                name: isControl ? card.getAttribute("data-name") : null,
+                switchName: isControl ? null : card.getAttribute("data-switch"),
+                startX: 0,
+                startY: 0,
+                active: false,
+                ghost: null,
+                placeholder: null,
+                dropIndex: null,
+                lastY: 0
+            };
+        }
+
+        /* Mouse events rather than Pointer Events: CEF panels are reliable with
+           mousedown/mousemove and this also lets the whole card start a drag. */
+        document.addEventListener("mousedown", function (e) {
+            if (e.button !== 0) return;
+            var candidate = dragCandidateFrom(e.target);
+            if (!candidate) return;
+            candidate.startX = e.clientX;
+            candidate.startY = e.clientY;
+            pendingDrag = candidate;
+        });
+
+        document.addEventListener("mousemove", function (e) {
+            if (pendingDrag && !pendingDrag.active) {
+                if (Math.abs(e.clientX - pendingDrag.startX) < 5 && Math.abs(e.clientY - pendingDrag.startY) < 5) return;
+                pendingDrag.active = true;
+                drag = pendingDrag;
+                beginDragGhost();
+                suppressClickUntil = Date.now() + 400;
+            }
+            if (!drag) return;
+            if (drag.ghost) {
+                var ghostLeft = e.clientX - drag.offsetX + 18;
+                var ghostTop = e.clientY - drag.offsetY + 16;
+                var maxLeft = window.innerWidth - (drag.ghost.offsetWidth || 200) - 4;
+                var maxTop = window.innerHeight - 40;
+                drag.ghost.style.left = Math.round(Math.max(4, Math.min(ghostLeft, maxLeft))) + "px";
+                drag.ghost.style.top = Math.round(Math.max(4, Math.min(ghostTop, maxTop))) + "px";
+            }
+            drag.lastY = e.clientY;
+            placeDropPlaceholder();
+            var view = $("#view");
+            if (view) {
+                if (e.clientY < 64) view.scrollTop -= 14;
+                else if (e.clientY > window.innerHeight - 34) view.scrollTop += 14;
+            }
+            if (e.cancelable) e.preventDefault();
+        });
+
+        document.addEventListener("mouseup", async function (e) {
+            var d = drag;
+            pendingDrag = null;
+            if (!d) return;
+            var to = d.dropIndex;
+            clearDrag();
+            if (!d.active) return;
+            suppressClickUntil = Date.now() + 400;
+            if (to === null || to === undefined || to === d.index) return;
+            if (d.kind === "control") {
+                var res = await perform("moveControl", { name: d.name, to: to }, { silent: true, quiet: true });
+                if (res.ok) render({ preserveScroll: true });
+                else if (res.error) toast("error", res.error);
+            } else {
+                var itemRes = await perform("moveItem", {
+                    name: d.switchName,
+                    from: d.index,
+                    to: to
+                }, { silent: true, quiet: true });
+                App.expanded = {};
+                if (itemRes.ok) render({ preserveScroll: true });
+                else if (itemRes.error) toast("error", itemRes.error);
+            }
+        });
+
+        window.addEventListener("blur", function () {
+            pendingDrag = null;
+            if (drag) clearDrag();
+        });
+
+        document.addEventListener("mousedown", function (e) {
+            var sv = e.target.closest ? e.target.closest("#colorSV") : null;
+            var hue = e.target.closest ? e.target.closest("#colorHue") : null;
+            if (!sv && !hue) return;
+            App.colorDrag = sv ? "sv" : "hue";
+            updateColorFromPointer(e);
+            e.preventDefault();
+        });
+        document.addEventListener("mousemove", function (e) {
+            if (!App.colorDrag) return;
+            updateColorFromPointer(e);
+            if (e.cancelable) e.preventDefault();
+        });
+        document.addEventListener("mouseup", function () { App.colorDrag = null; });
+
+        document.addEventListener("mousedown", function (e) {
+            if (beginMergeDrag(e)) e.preventDefault();
+        });
+        document.addEventListener("mousemove", function (e) {
+            if (!mergeDrag) return;
+            updateMergeDrag(e);
+            if (e.cancelable) e.preventDefault();
+        });
+        document.addEventListener("mouseup", function (e) {
+            if (mergeDrag) finishMergeDrag(e);
+        });
+
+        document.addEventListener("mousedown", function (e) { beginArtworkDrag(e); });
+        document.addEventListener("mousemove", function (e) {
+            if (!artworkDrag) return;
+            updateArtworkDrag(e);
+        });
+        document.addEventListener("mouseup", function (e) {
+            if (artworkDrag) finishArtworkDrag(e);
+        });
+
+        document.addEventListener("error", function (e) {
+            var el = e.target;
+            if (!el || (el.tagName !== "IMG" && el.tagName !== "image") || !el.getAttribute("data-thumb-path")) return;
+            if (el.getAttribute("data-thumb-retry") === "stop") return;
+            var tries = Number(el.getAttribute("data-thumb-tries") || "0") + 1;
+            if (tries > 20) {
+                el.setAttribute("data-thumb-retry", "stop");
+                if (el.classList) el.classList.add("thumb-failed");
+                return;
+            }
+            el.setAttribute("data-thumb-tries", String(tries));
+            setTimeout(function () {
+                try {
+                    var url = thumbUrl(el.getAttribute("data-thumb-path")) + "#r" + tries + Date.now();
+                    if (el.tagName === "image") el.setAttribute("href", url);
+                    else el.src = url;
+                } catch (ignore) {}
+            }, 250);
+        }, true);
+
+        document.addEventListener("click", function (e) {
+            if (Date.now() < suppressClickUntil) {
+                var card = e.target.closest ? e.target.closest(".control-card, .item-card") : null;
+                if (card) { e.preventDefault(); e.stopPropagation(); return; }
+            }
+            if (App.menu && !App.menu.contains(e.target)) closeMenu();
+            if (e.target.classList && e.target.classList.contains("overlay")) {
+                if (App.modal && !$(".modal.locked")) closeModal();
+                return;
+            }
+            var mactEl = e.target.closest ? e.target.closest("[data-mact]") : null;
+            if (mactEl && App.modal) {
+                e.preventDefault();
+                var mact = mactEl.getAttribute("data-mact");
+                if (mact === "close") { closeModal(); return; }
+                var fn = App.modal.actions && App.modal.actions[mact];
+                if (typeof fn === "function") {
+                    try {
+                        var out = fn(mactEl, e);
+                        if (out && out.catch) out.catch(function (err) { toast("error", err && err.message ? err.message : String(err)); });
+                    } catch (err) {
+                        toast("error", err && err.message ? err.message : String(err));
+                    }
+                }
+                return;
+            }
+            var actionEl = e.target.closest ? e.target.closest("[data-action]") : null;
+            if (!actionEl) return;
+            e.preventDefault();
+            if (App.menu && App.menu.contains(actionEl)) closeMenu();
+            var action = actionEl.getAttribute("data-action");
+            var handler = ACTIONS[action];
+            if (!handler) return;
+            try {
+                var result = handler(actionEl, e);
+                if (result && result.catch) result.catch(function (err) { toast("error", err && err.message ? err.message : String(err)); });
+            } catch (err) {
+                toast("error", err && err.message ? err.message : String(err));
+            }
+        });
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                if (mergeDrag) { clearMergeDrag(); e.preventDefault(); return; }
+                if (App.menu) { closeMenu(); e.preventDefault(); return; }
+                if (App.modal) { closeModal(); e.preventDefault(); return; }
+            }
+            if (e.key === "Enter" && App.modal) {
+                if (e.target && e.target.tagName === "TEXTAREA") return;
+                var modal = $(".modal");
+                if (modal && modal.classList.contains("locked")) return;
+                var submit = $('.modal [data-mact="submit"]');
+                if (submit) { e.preventDefault(); submit.click(); }
+                return;
+            }
+            if (e.key === "Enter" || e.key === " ") {
+                if (App.modal) return;
+                var card = e.target.closest ? e.target.closest('.control-card, .item-row[data-action]') : null;
+                if (card) {
+                    e.preventDefault();
+                    card.click();
+                }
+            }
+        });
+
+        document.addEventListener("mouseover", function (e) {
+            if (drag) return;
+            var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+            if (!el) return;
+            if (el === tipEl) return;
+            hideTip();
+            var target = el;
+            tipTimer = setTimeout(function () { showTip(target); }, 420);
+        });
+        document.addEventListener("mouseout", function (e) {
+            var el = e.target.closest ? e.target.closest("[data-tip]") : null;
+            if (!el) return;
+            if (e.relatedTarget && el.contains(e.relatedTarget)) return;
+            hideTip();
+        });
+        document.addEventListener("input", function (e) {
+            var t = e.target;
+            if (!t || !t.id) return;
+            if (t.id === "controlSearch") {
+                App.search = t.value;
+                var clear = $(".search-clear");
+                if (clear) clear.hidden = !App.search;
+                var list = $("#controlList");
+                if (list) {
+                    list.classList.toggle("searching", !!App.search);
+                    var emptyEl = $("#searchEmpty");
+                    if (!emptyEl) {
+                        emptyEl = document.createElement("div");
+                        emptyEl.className = "search-empty";
+                        emptyEl.id = "searchEmpty";
+                        list.parentNode.insertBefore(emptyEl, list.nextSibling);
+                    }
+                }
+                applySearchFilter();
+                return;
+            }
+            if (/^color[RGB](Num)?$/.test(t.id) || t.id === "colorHex") syncColorEditor(t.id);
+        });
+        document.addEventListener("change", function (e) {
+            var t = e.target;
+            if (!t || !t.id) return;
+            if (t.id === "publishTarget") {
+                App.targetId = t.value;
+                try { localStorage.setItem("si.targetComp", t.value); } catch (err) {}
+                App.publish = null;
+                render({ preserveScroll: true });
+                loadPublish();
+                return;
+            }
+            if (/^color[RGB](Num)?$/.test(t.id) || t.id === "colorHex") syncColorEditor(t.id);
+        });
+        var view = $("#view");
+        if (view) view.addEventListener("scroll", hideTip, { passive: true });
+    }
+
+    /* ---------------- Polling ---------------- */
+    function pollOnce() {
+        if (!App.booted || App.fatal) return Promise.resolve();
+        if (App.busy > 0 || App.modal || App.menu || drag || pendingDrag || App.inlineEditing) return Promise.resolve();
+        var active = document.activeElement;
+        if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return Promise.resolve();
+        if (App.page === "publish") return Promise.resolve();
+        return evalHost("SI_poll()", 9000).then(function (raw) {
+            var p = parseHost(raw, "poll");
+            App.pollFailures = 0;
+            if (App.connection !== "ok") updateConnectionFromState();
+            if (p.signature !== App.lastSig) {
+                App.lastSig = p.signature;
+                return refreshState({ preserveScroll: true, quiet: true });
+            }
+        }).catch(function () {
+            App.pollFailures = (App.pollFailures || 0) + 1;
+            if (App.pollFailures >= 3) setConnection("bad", "No response", "After Effects is not responding.");
+        });
+    }
+    function startPolling() {
+        if (App.pollTimer) clearInterval(App.pollTimer);
+        App.pollTimer = setInterval(pollOnce, 1200);
+    }
+
+    /* ---------------- Startup ---------------- */
+    function init() {
+        renderChrome();
+        bindEvents();
+        boot();
+    }
+
+    init();
+})();

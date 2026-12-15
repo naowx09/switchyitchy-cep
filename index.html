@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>SwitchyItchy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app">
+    <header class="topbar" id="topbar">
+        <div class="brand" id="brand" aria-label="SwitchyItchy"></div>
+        <div class="topbar-actions">
+            <button id="publishBtn" class="btn primary topbar-publish" type="button" data-action="publish-page" aria-label="Publish to Essential Graphics" data-tip="Publish to Essential Graphics" hidden></button>
+        </div>
+    </header>
+    <div id="progress" class="progress" hidden><span></span></div>
+    <main id="view" class="view" tabindex="-1"></main>
+</div>
+<div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="false"></div>
+<div id="overlayHost"></div>
+<div id="tooltipHost" class="tooltip" role="tooltip" hidden></div>
+<script src="jsx/CSInterface.js"></script>
+<script src="preview.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

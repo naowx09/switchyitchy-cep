@@ -1,0 +1,6 @@
+dist/
+certificate/p12-password.txt
+certificate/*.p12
+tools/selftest.log
+.DS_Store
+__MACOSX/

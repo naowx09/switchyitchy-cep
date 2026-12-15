@@ -1,0 +1,497 @@
+/*
+ * SWITCHYITCHY 3.0.0 - After Effects runtime self-test (development only)
+ *
+ * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
+ * running After Effects, builds throw-away compositions, exercises every core
+ * SI_dispatch action and reports PASS/FAIL to a log file.
+ *
+ * Run: File > Scripts > Run Script File... then open the log path shown below.
+ */
+
+(function () {
+    var SELF = null;
+    try { SELF = new File($.fileName); } catch (ignoreSelf) { SELF = null; }
+    var TOOLS = SELF && SELF.exists ? SELF.parent : new Folder(Folder.current.fsName);
+    var ROOT = TOOLS.parent;
+    var HOST = ROOT.fsName + "/jsx/host.jsx";
+    var LOG = TOOLS.fsName + "/selftest.log";
+
+    var lines = [], pass = 0, fail = 0, created = [];
+    function log(s) { lines.push(String(s)); }
+    function section(s) { log(""); log("== " + s + " =="); }
+    function check(name, cond, detail) {
+        if (cond) { pass++; log("PASS  " + name); }
+        else { fail++; log("FAIL  " + name + (detail === undefined ? "" : "   [" + detail + "]")); }
+    }
+    function near(a, b, tol) {
+        if (a === null || a === undefined || b === null || b === undefined) return false;
+        return Math.abs(Number(a) - Number(b)) <= (tol === undefined ? 0.002 : tol);
+    }
+    function sameColor(v, want) {
+        if (!v || !want) return false;
+        return near(v[0], want[0]) && near(v[1], want[1]) && near(v[2], want[2]);
+    }
+    function flush() {
+        var f = new File(LOG);
+        f.encoding = "UTF-8";
+        if (!f.open("w")) return false;
+        f.write(lines.join("\n"));
+        f.close();
+        return true;
+    }
+
+    /* ---- payload encoding (ExtendScript has no JSON) ---- */
+    function jstr(v) {
+        var s = String(v), out = "", i, c;
+        for (i = 0; i < s.length; i++) {
+            c = s.charAt(i);
+            if (c === "\\") out += "\\\\";
+            else if (c === '"') out += '\\"';
+            else if (c === "\n") out += "\\n";
+            else if (c === "\r") out += "\\r";
+            else if (c === "\t") out += "\\t";
+            else out += c;
+        }
+        return '"' + out + '"';
+    }
+    function jenc(v) {
+        var t = typeof v, a = [], k, i;
+        if (v === null || v === undefined) return "null";
+        if (t === "string") return jstr(v);
+        if (t === "number") return isFinite(v) ? String(v) : "null";
+        if (t === "boolean") return v ? "true" : "false";
+        if (v instanceof Array) {
+            for (i = 0; i < v.length; i++) a.push(jenc(v[i]));
+            return "[" + a.join(",") + "]";
+        }
+        for (k in v) if (v.hasOwnProperty(k)) a.push(jstr(k) + ":" + jenc(v[k]));
+        return "{" + a.join(",") + "}";
+    }
+    function call(action, payload) {
+        var raw = SI_dispatch(action, payload ? encodeURIComponent(jenc(payload)) : "");
+        var res = null;
+        try { res = eval("(" + raw + ")"); } catch (e) { res = null; }
+        if (!res) { check("dispatch(" + action + ") returns JSON", false, raw); return { ok: false }; }
+        return res;
+    }
+
+    /* ---- layer helpers ---- */
+    function L(comp, n) {
+        for (var i = 1; i <= comp.numLayers; i++) {
+            try { if (comp.layer(i).name === n) return comp.layer(i); } catch (e) {}
+        }
+        return null;
+    }
+    function op(layer) { return layer.property("ADBE Transform Group").property("ADBE Opacity"); }
+    function opVal(layer) { try { return op(layer).valueAtTime(0, false); } catch (e) { return -999; } }
+    function opExpr(layer) { try { return String(op(layer).expression || ""); } catch (e) { return ""; } }
+    function addFill(layer, rgba) {
+        var root = layer.property("ADBE Root Vectors Group");
+        var grp = root.addProperty("ADBE Vector Group");
+        var fill = grp.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill");
+        var color = fill.property("ADBE Vector Fill Color");
+        color.setValue(rgba);
+        return color;
+    }
+    function shape(comp, name, rgba) {
+        var l = comp.layers.addShape();
+        l.name = name;
+        var color = addFill(l, rgba);
+        return { layer: l, color: color };
+    }
+    function fillVal(color) { try { return color.valueAtTime(0, false); } catch (e) { return null; } }
+    function findEffectSafe(layer, name) {
+        var parade = layer.property("ADBE Effect Parade");
+        for (var i = 1; i <= parade.numProperties; i++) if (parade.property(i).name === name) return parade.property(i);
+        return null;
+    }
+    function menuText(fx) {
+        try { return String(fx.property(1).valueText || ""); } catch (e) { return ""; }
+    }
+
+    /* ---- registry readers (same formats as 2.9.1) ---- */
+    function registry(ctl) {
+        var c = ctl.comment || "", p = c.indexOf("MCT_REGISTRY_V1="), out = [];
+        if (p < 0) return out;
+        var s = c.substring(p + "MCT_REGISTRY_V1=".length), e = s.indexOf("MCT_END");
+        if (e >= 0) s = s.substring(0, e);
+        s = s.replace(/^\s+|\s+$/g, "");
+        var rows = s.split("\n"), i, j, a, labels;
+        for (i = 0; i < rows.length; i++) {
+            if (!rows[i]) continue;
+            a = rows[i].split("|");
+            labels = [];
+            if (a[3]) { var raw = a[3].split(","); for (j = 0; j < raw.length; j++) labels.push(decodeURIComponent(raw[j])); }
+            out.push({ name: decodeURIComponent(a[0]), type: a[1], labels: labels });
+        }
+        return out;
+    }
+    function colourRegistry(ctl) {
+        var c = ctl.comment || "", p = c.indexOf("MCT_COLOUR_REGISTRY_V1="), out = [];
+        if (p < 0) return out;
+        var s = c.substring(p + "MCT_COLOUR_REGISTRY_V1=".length), e = s.indexOf("MCT_COLOUR_END");
+        if (e >= 0) s = s.substring(0, e);
+        s = s.replace(/^\s+|\s+$/g, "");
+        if (!s) return out;
+        var raw = s.split(",");
+        for (var i = 0; i < raw.length; i++) if (raw[i]) out.push(decodeURIComponent(raw[i]));
+        return out;
+    }
+    function essentialRegistry(ctl) {
+        var c = ctl.comment || "", p = c.indexOf("MCT_ESSENTIAL_REGISTRY_V1="), out = [];
+        if (p < 0) return out;
+        var s = c.substring(p + "MCT_ESSENTIAL_REGISTRY_V1=".length), e = s.indexOf("MCT_ESSENTIAL_END");
+        if (e >= 0) s = s.substring(0, e);
+        s = s.replace(/^\s+|\s+$/g, "");
+        if (!s) return out;
+        var raw = s.split(",");
+        for (var i = 0; i < raw.length; i++) if (raw[i]) out.push(decodeURIComponent(raw[i]));
+        return out;
+    }
+    function labelsOf(state, name) {
+        var list = state && state.switches ? state.switches : [], i, j, out = [];
+        for (i = 0; i < list.length; i++) {
+            if (list[i].name !== name) continue;
+            for (j = 0; j < list[i].labels.length; j++) out.push(list[i].labels[j]);
+        }
+        return out;
+    }
+    function has(arr, v) {
+        for (var i = 0; i < arr.length; i++) if (arr[i] === v) return true;
+        return false;
+    }
+    function deleteCompByName(name) {
+        for (var i = app.project.numItems; i >= 1; i--) {
+            var it = app.project.item(i);
+            try { if (it instanceof CompItem && it.name === name) it.remove(); } catch (e) {}
+        }
+    }
+
+    var comp = null, target = null;
+    try {
+        section("Host load");
+        try { $.evalFile(new File(HOST)); } catch (loadErr) { check("host.jsx evaluates", false, loadErr.toString()); }
+        check("host exposes SI_dispatch", typeof SI_dispatch === "function");
+        check("host exposes SI_boot", typeof SI_boot === "function");
+        check("host exposes SI_poll", typeof SI_poll === "function");
+        var boot = null;
+        try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.0.0", boot ? boot.error : "parse failed");
+
+        section("Composition setup");
+        deleteCompByName("SI SELFTEST");
+        deleteCompByName("SI TARGET");
+        try {
+            comp = app.project.items.addComp("SI SELFTEST", 640, 480, 1, 5, 25);
+            created.push(comp);
+            try { app.project.activeItem = comp; } catch (setActive) {}
+            if (app.project.activeItem !== comp) comp.openInViewer();
+        } catch (compErr) { throw new Error("Could not create test composition: " + compErr.toString()); }
+        check("test composition is active", app.project.activeItem === comp);
+
+        var A = shape(comp, "Arm Left", [0.9, 0.2, 0.2, 1]);
+        var B = shape(comp, "Arm Right", [0.2, 0.9, 0.2, 1]);
+        var C = shape(comp, "Arm Extra", [0.2, 0.2, 0.9, 1]);
+        var D = shape(comp, "Spare", [0.5, 0.5, 0.5, 1]);
+        check("shape layers created", comp.numLayers === 4, comp.numLayers);
+
+        section("Master Control");
+        var r = call("createController", { name: "SI Master" });
+        check("createController ok", r.ok === true, r.error);
+        var ctl = L(comp, "SI Master");
+        check("controller layer created", !!ctl);
+        check("controller layer is first", ctl && ctl.index === 1, ctl && ctl.index);
+        check("controller tagged MCT_CONTROLLER_V1", ctl && String(ctl.comment).indexOf("MCT_CONTROLLER_V1=") > 0);
+        check("controller ownership MCT", ctl && String(ctl.comment).indexOf("MCT_CONTROLLER_OWNERSHIP_V1=MCT") >= 0);
+        check("controller source id stored", ctl && String(ctl.comment).indexOf("MCT_CONTROLLER_SOURCE_V1=") === 0);
+        check("controller is a guide layer", ctl && ctl.guideLayer === true);
+        check("state reports one controller", r.state && r.state.controllers.length === 1, r.state && r.state.controllers.length);
+
+        section("Create dropdown Switch");
+        r = call("createSwitch", { name: "Outfit", type: "dropdown", layerIds: [A.layer.id, B.layer.id] });
+        check("createSwitch ok", r.ok === true, r.error);
+        var fx = ctl.effect("Outfit");
+        check("dropdown effect exists", !!fx);
+        check("dropdown reports 2 items in state", (function () {
+            var sw = r.state && r.state.switches ? r.state.switches : [];
+            for (var i = 0; i < sw.length; i++) if (sw[i].name === "Outfit") return sw[i].labels.length === 2 && sw[i].items.length === 2;
+            return false;
+        })());
+        check("registry entry written", registry(ctl).length === 1 && registry(ctl)[0].name === "Outfit");
+        check("registry labels in order", registry(ctl)[0] && registry(ctl)[0].labels.join("|") === "Arm Left|Arm Right", registry(ctl)[0] && registry(ctl)[0].labels.join("|"));
+        check("state has 2 switch items", labelsOf(r.state, "Outfit").length === 2);
+        check("Arm Left expression uses Menu 1", opExpr(A.layer).indexOf('effect("Outfit")("Menu")') > 0 && opExpr(A.layer).indexOf("choice == 1") > 0);
+        check("Arm Right expression uses Menu 2", opExpr(B.layer).indexOf("choice == 2") > 0);
+        check("expressions carry 2.9.1 marker", opExpr(A.layer).indexOf("// MINI CHARACTER TOOLKIT") === 0);
+        check("current value is 1", near(fx.property(1).value, 1));
+        check("Arm Left visible at value 1", near(opVal(A.layer), 100), opVal(A.layer));
+        check("Arm Right hidden at value 1", near(opVal(B.layer), 0), opVal(B.layer));
+
+        section("Switch value changes");
+        fx.property(1).setValue(2);
+        check("Arm Left hidden at value 2", near(opVal(A.layer), 0), opVal(A.layer));
+        check("Arm Right visible at value 2", near(opVal(B.layer), 100), opVal(B.layer));
+
+        section("Rename Switch");
+        r = call("renameSwitch", { name: "Outfit", to: "Look" });
+        check("renameSwitch ok", r.ok === true, r.error);
+        check("effect renamed", !!ctl.effect("Look") && !findEffectSafe(ctl, "Outfit"));
+        check("expressions point at new name", opExpr(A.layer).indexOf('effect("Look")') > 0 && opExpr(B.layer).indexOf('effect("Look")') > 0);
+        check("visible layer preserved after rename", near(opVal(B.layer), 100) && near(opVal(A.layer), 0), opVal(A.layer) + "/" + opVal(B.layer));
+        check("registry renamed", registry(ctl)[0].name === "Look", registry(ctl)[0].name);
+
+        section("Add Items");
+        r = call("addItems", { name: "Look", layerIds: [C.layer.id], insertAt: 1 });
+        check("addItems ok", r.ok === true, r.error);
+        check("labels inserted at index 1", registry(ctl)[0].labels.join("|") === "Arm Left|Arm Extra|Arm Right", registry(ctl)[0].labels.join("|"));
+        check("existing expressions remapped", opExpr(B.layer).indexOf("choice == 3") > 0, opExpr(B.layer).replace(/\n/g, " "));
+        check("new layer linked at value 2", opExpr(C.layer).indexOf("choice == 2") > 0);
+        check("current selection remapped to 3", near(ctl.effect("Look").property(1).value, 3), ctl.effect("Look").property(1).value);
+        check("visible layer still Arm Right", near(opVal(B.layer), 100) && near(opVal(A.layer), 0) && near(opVal(C.layer), 0),
+            opVal(A.layer) + "/" + opVal(B.layer) + "/" + opVal(C.layer));
+
+        section("Move item 0 -> 2");
+        r = call("moveItem", { name: "Look", from: 0, to: 2 });
+        check("moveItem ok", r.ok === true, r.error);
+        check("labels reordered", registry(ctl)[0].labels.join("|") === "Arm Extra|Arm Right|Arm Left", registry(ctl)[0].labels.join("|"));
+        check("Arm Left expression follows item", opExpr(A.layer).indexOf("choice == 3") > 0, opExpr(A.layer).replace(/\n/g, " "));
+        check("Arm Right expression follows item", opExpr(B.layer).indexOf("choice == 2") > 0, opExpr(B.layer).replace(/\n/g, " "));
+        check("Arm Extra expression follows item", opExpr(C.layer).indexOf("choice == 1") > 0, opExpr(C.layer).replace(/\n/g, " "));
+        check("current visible artwork unchanged", near(opVal(B.layer), 100) && near(opVal(A.layer), 0) && near(opVal(C.layer), 0),
+            opVal(A.layer) + "/" + opVal(B.layer) + "/" + opVal(C.layer));
+        check("current menu value remapped", near(ctl.effect("Look").property(1).value, 2), ctl.effect("Look").property(1).value);
+
+        section("Move item 2 -> 0");
+        r = call("moveItem", { name: "Look", from: 2, to: 0 });
+        check("moveItem back ok", r.ok === true, r.error);
+        check("labels back to original order", registry(ctl)[0].labels.join("|") === "Arm Left|Arm Extra|Arm Right", registry(ctl)[0].labels.join("|"));
+        check("visible artwork still Arm Right", near(opVal(B.layer), 100), opVal(B.layer));
+        check("menu value back to 3", near(ctl.effect("Look").property(1).value, 3), ctl.effect("Look").property(1).value);
+
+        section("Item rename");
+        r = call("renameItem", { name: "Look", index: 1, label: "Arm Middle" });
+        check("renameItem ok", r.ok === true, r.error);
+        check("label renamed", registry(ctl)[0].labels.join("|") === "Arm Left|Arm Middle|Arm Right", registry(ctl)[0].labels.join("|"));
+        var vt = "";
+        try {
+            ctl.effect("Look").property(1).setValue(2);
+            vt = menuText(ctl.effect("Look"));
+            ctl.effect("Look").property(1).setValue(3);
+        } catch (menuErr) { vt = ""; }
+        check("dropdown item label updated", vt === "" || vt.indexOf("Arm Middle") >= 0, vt);
+
+        section("Artwork move and keying");
+        r = call("moveArtwork", { name: "Look", from: 0, to: 1, layerId: A.layer.id });
+        check("moveArtwork ok", r.ok === true, r.error);
+        check("moved artwork targets the new item", opExpr(A.layer).indexOf("choice == 2") > 0, opExpr(A.layer).replace(/\n/g, " "));
+        r = call("moveArtwork", { name: "Look", from: 1, to: 0, layerId: A.layer.id });
+        check("moveArtwork back ok", r.ok === true && opExpr(A.layer).indexOf("choice == 1") > 0, r.error);
+        var keyedBefore = ctl.effect("Look").property(1).value;
+        comp.time = 2;
+        r = call("keySwitch", { name: "Look", index: 1 });
+        check("keySwitch ok", r.ok === true, r.error);
+        check("keySwitch adds a keyframe", ctl.effect("Look").property(1).numKeys === 1, ctl.effect("Look").property(1).numKeys);
+        try { ctl.effect("Look").property(1).removeKey(1); } catch (ignoreKey) {}
+        try { ctl.effect("Look").property(1).setValue(keyedBefore); } catch (ignoreRestore) {}
+        comp.time = 0;
+        r = call("renderSwitchThumbnails", { name: "Look", index: 0 });
+        check("renderSwitchThumbnails ok", r.ok === true, r.error);
+        check("thumbnail path returned", r.files && r.files.length === 1 && String(r.files[0].path).indexOf(".png") > 0,
+            r.files && r.files.length);
+
+        section("Create Color (Shape Layers mode)");
+        r = call("createColor", { name: "Skin", mode: "layers", shapeLayerIds: [A.layer.id] });
+        check("createColor ok", r.ok === true, r.error);
+        var skin = ctl.effect("Skin");
+        check("color effect exists", !!skin && skin.matchName === "ADBE Color Control");
+        check("color registry written", has(colourRegistry(ctl), "Skin"), colourRegistry(ctl).join(","));
+        check("fill expression linked", String(A.color.expression || "").indexOf("// MINI CHARACTER TOOLKIT COLOR") === 0);
+        check("state lists color link", (function () {
+            var cs = r.state && r.state.colors ? r.state.colors : [];
+            for (var i = 0; i < cs.length; i++) if (cs[i].name === "Skin" && cs[i].links.length === 1) return true;
+            return false;
+        })());
+
+        section("Set master color");
+        r = call("setColor", { name: "Skin", r: 0.1, g: 0.5, b: 0.9 });
+        check("setColor ok", r.ok === true, r.error);
+        check("master color updated", sameColor(skin.property(1).value, [0.1, 0.5, 0.9]), skin.property(1).value);
+        check("linked fill follows master", sameColor(fillVal(A.color), [0.1, 0.5, 0.9]), fillVal(A.color));
+        check("alpha preserved", near(fillVal(A.color)[3], 1, 0.01), fillVal(A.color)[3]);
+
+        section("Combine Colors");
+        r = call("createColor", { name: "Accent", mode: "layers", shapeLayerIds: [B.layer.id] });
+        check("second color created", r.ok === true && !!ctl.effect("Accent"), r.error);
+        r = call("combineColor", { destination: "Skin", source: "Accent", force: true });
+        check("combineColor ok", r.ok === true, r.error);
+        check("source color removed", !ctl.effect("Accent"));
+        check("source registry cleaned", !has(colourRegistry(ctl), "Accent"), colourRegistry(ctl).join(","));
+        check("combined fill points at destination", String(B.color.expression || "").indexOf('effect("Skin")') > 0);
+        check("destination keeps 2 links", (function () {
+            var cs = r.state && r.state.colors ? r.state.colors : [];
+            for (var i = 0; i < cs.length; i++) if (cs[i].name === "Skin") return cs[i].links.length === 2;
+            return false;
+        })());
+
+        section("Publish to Essential Graphics");
+        target = app.project.items.addComp("SI TARGET", 640, 480, 1, 5, 25);
+        created.push(target);
+        r = call("publish", { targetId: target.id, all: true });
+        check("publish all ok", r.ok === true, r.error);
+        check("essential registry populated", essentialRegistry(ctl).length >= 2, essentialRegistry(ctl).join(","));
+        var again = call("publish", { targetId: target.id, all: true });
+        check("second publish reports already pushed", again.ok === true && String(again.message).indexOf("already") >= 0, again.message || again.error);
+        r = call("publishStatus", { targetId: target.id });
+        check("publishStatus ok", r.ok === true, r.error);
+
+        section("Remove Item");
+        r = call("removeItem", { name: "Look", index: 0, force: true });
+        check("removeItem ok", r.ok === true, r.error);
+        check("labels after removal", registry(ctl)[0].labels.join("|") === "Arm Middle|Arm Right", registry(ctl)[0].labels.join("|"));
+        check("removed layer expression cleared", opExpr(A.layer) === "", opExpr(A.layer).replace(/\n/g, " "));
+        check("removed layer opacity restored", near(opVal(A.layer), 100), opVal(A.layer));
+        check("remaining expressions remapped", opExpr(B.layer).indexOf("choice == 2") > 0, opExpr(B.layer).replace(/\n/g, " "));
+        check("current artwork preserved", near(opVal(B.layer), 100), opVal(B.layer));
+
+        section("Remove Switch");
+        r = call("removeSwitch", { name: "Look", force: true });
+        check("removeSwitch ok", r.ok === true, r.error);
+        check("effect removed", !ctl.effect("Look"));
+        check("registry cleared", registry(ctl).length === 0);
+        check("linked opacity expressions cleared", opExpr(B.layer) === "" && opExpr(C.layer) === "", opExpr(B.layer).replace(/\n/g, " "));
+        check("linked opacity restored", near(opVal(B.layer), 100) && near(opVal(C.layer), 100), opVal(B.layer) + "/" + opVal(C.layer));
+
+        section("Remove Color");
+        r = call("removeColor", { name: "Skin", force: true });
+        check("removeColor ok", r.ok === true, r.error);
+        check("color effect removed", !ctl.effect("Skin"));
+        check("color registry cleared", colourRegistry(ctl).length === 0, colourRegistry(ctl).join(","));
+        check("fill expressions cleared", String(A.color.expression || "") === "" && String(B.color.expression || "") === "");
+        var vA = null, vB = null, eA = "", eB = "";
+        try { vA = A.color.valueAtTime(0, false); } catch (readA) { eA = readA.toString(); }
+        try { vB = B.color.valueAtTime(0, false); } catch (readB) { eB = readB.toString(); }
+        check("fill A keeps last master value", sameColor(vA, [0.1, 0.5, 0.9]), vA + " " + eA);
+        check("fill B keeps last master value", sameColor(vB, [0.1, 0.5, 0.9]), vB + " " + eB);
+
+        section("Name escaping");
+        r = call("createSwitch", { name: 'Quote "Q" \u00fc', type: "dropdown", layerIds: [D.layer.id] });
+        check("switch with quotes/unicode created", r.ok === true, r.error);
+        check("name round-trips through registry", registry(ctl).length === 1 && registry(ctl)[0].name === 'Quote "Q" \u00fc',
+            registry(ctl)[0] && registry(ctl)[0].name);
+        check("quoted name escaped in expression", String(D.layer.property("ADBE Transform Group").property("ADBE Opacity").expression || "").indexOf('\\"Q\\"') > 0);
+        check("quoted expression evaluates", near(opVal(D.layer), 100), opVal(D.layer));
+        r = call("removeSwitch", { name: 'Quote "Q" \u00fc', force: true });
+        check("quoted switch removed", r.ok === true && registry(ctl).length === 0, r.error);
+
+        section("Slider Switch");
+        r = call("createSwitch", { name: "Turn", type: "slider", layerIds: [A.layer.id, C.layer.id] });
+        check("slider switch created", r.ok === true, r.error);
+        var turn = ctl.effect("Turn");
+        check("slider effect exists", !!turn && turn.matchName === "ADBE Slider Control");
+        check("slider is 0-based", opExpr(A.layer).indexOf('("Slider")') > 0 && opExpr(A.layer).indexOf("choice == 0") > 0);
+        check("slider range clamps in expression", opExpr(A.layer).indexOf("Math.max(0, Math.min(1") > 0, opExpr(A.layer).replace(/\n/g, " "));
+        turn.property(1).setValue(1);
+        check("slider moves artwork", near(opVal(A.layer), 0) && near(opVal(C.layer), 100), opVal(A.layer) + "/" + opVal(C.layer));
+        r = call("convertSwitch", { name: "Turn", type: "dropdown", force: true });
+        check("convert to dropdown ok", r.ok === true, r.error);
+        check("converted effect is dropdown", (function () {
+            var cfx = ctl.effect("Turn");
+            if (!cfx) return false;
+            try { return cfx.property(1).isDropdownEffect === true; } catch (ce) { return false; }
+        })());
+        check("converted value remapped", near(ctl.effect("Turn").property(1).value, 2), ctl.effect("Turn").property(1).value);
+        check("converted artwork preserved", near(opVal(C.layer), 100), opVal(C.layer));
+        r = call("convertSwitch", { name: "Turn", type: "slider", force: true });
+        check("convert back to slider ok", r.ok === true, r.error);
+        check("slider value remapped", near(ctl.effect("Turn").property(1).value, 1), ctl.effect("Turn").property(1).value);
+        r = call("removeSwitch", { name: "Turn", force: true });
+        check("slider switch removed", r.ok === true, r.error);
+
+        section("Empty Switch (3.0 extension)");
+        r = call("createSwitch", { name: "Empty", type: "dropdown", empty: true, none: true });
+        check("empty switch created", r.ok === true, r.error);
+        check("empty switch labels", registry(ctl).length === 1 && registry(ctl)[0].labels.join("|") === "None|Item 1",
+            registry(ctl)[0] && registry(ctl)[0].labels.join("|"));
+        check("empty switch includeNone false", (function () {
+            var c = ctl.comment || "", p = c.indexOf("MCT_REGISTRY_V1="), s = c.substring(p), a = s.split("|");
+            return a[2] === "0";
+        })(), String(ctl.comment).substring(0, 90));
+        r = call("renameItem", { name: "Empty", index: 1, label: "Item Two" });
+        check("empty switch item rename ok", r.ok === true, r.error);
+        r = call("addItems", { name: "Empty", forceEmpty: true, insertAt: 2 });
+        check("empty item added to empty switch", r.ok === true, r.error);
+        check("empty item appended", registry(ctl)[0].labels.join("|") === "None|Item Two|New Item", registry(ctl)[0].labels.join("|"));
+        r = call("moveItem", { name: "Empty", from: 2, to: 1 });
+        check("empty item reorder ok", r.ok === true, r.error);
+        check("empty item order updated", registry(ctl)[0].labels.join("|") === "None|New Item|Item Two", registry(ctl)[0].labels.join("|"));
+        r = call("removeSwitch", { name: "Empty", force: true });
+        check("empty switch removed", r.ok === true && registry(ctl).length === 0, r.error);
+
+        section("Protected expressions");
+        A.layer.property("ADBE Transform Group").property("ADBE Opacity").expression = "value * 2";
+        r = call("createSwitch", { name: "Blocked", type: "dropdown", layerIds: [A.layer.id] });
+        check("foreign expression rejected", r.ok === false && !!r.error, r.error || r.message);
+        check("no partial effect left behind", !ctl.effect("Blocked"));
+        check("foreign expression untouched", opExpr(A.layer) === "value * 2", opExpr(A.layer));
+        A.layer.property("ADBE Transform Group").property("ADBE Opacity").expression = "";
+
+        section("Selected color targets (property identity)");
+        for (var dl = 1; dl <= comp.numLayers; dl++) {
+            try { comp.layer(dl).selected = false; } catch (ignoreDeselect) {}
+            try {
+                var dprops = comp.layer(dl).selectedProperties || [];
+                for (var dp = 0; dp < dprops.length; dp++) dprops[dp].selected = false;
+            } catch (ignoreDprops) {}
+        }
+        r = call("selectColorProperty", { ref: { layerId: D.layer.id, path: [2, 1, 2, 1, 4] } });
+        check("selectColorProperty ok", r.ok === true, r.error);
+        var pickedSel = null;
+        try { pickedSel = eval("(" + SI_selection() + ")"); } catch (selErr) { pickedSel = null; }
+        check("selection exposes one color target", !!pickedSel && pickedSel.selection.colorTargets.length === 1,
+            pickedSel && pickedSel.selection.colorTargets.length);
+        check("selection exposes one color property", !!pickedSel && pickedSel.selection.colorProps.length === 1,
+            pickedSel && pickedSel.selection.colorProps.length);
+        check("selection exposes one unique color", !!pickedSel && pickedSel.selection.uniqueColors.length === 1,
+            pickedSel && pickedSel.selection.uniqueColors.length);
+        if (pickedSel && pickedSel.selection.colorTargets.length) {
+            r = call("createColor", { name: "Picked", mode: "properties", propRefs: [pickedSel.selection.colorTargets[0].ref] });
+            check("createColor from selected property ok", r.ok === true, r.error);
+            check("selected property linked", String(D.color.expression || "").indexOf('effect("Picked")') > 0);
+            r = call("removeColor", { name: "Picked", force: true });
+            check("picked color removed", r.ok === true && !ctl.effect("Picked"), r.error);
+        }
+
+        section("Load selected Master Control");
+        for (var ll = 1; ll <= comp.numLayers; ll++) comp.layer(ll).selected = (comp.layer(ll).name === "SI Master");
+        r = call("loadController", {});
+        check("loadController loads a selected Master Control", r.ok === true, r.error || r.message);
+        for (var nn = 1; nn <= comp.numLayers; nn++) comp.layer(nn).selected = (comp.layer(nn).name === "Arm Left");
+        r = call("loadController", {});
+        check("loadController rejects a non-master selection", r.ok === false, r.error || r.message);
+
+        section("Controller removal");
+        r = call("removeController", { force: true });
+        check("removeController ok", r.ok === true, r.error);
+        check("controller layer removed", !L(comp, "SI Master"));
+        var strayMeta = false;
+        for (var sm = 1; sm <= comp.numLayers; sm++) {
+            if (String(comp.layer(sm).comment || "").indexOf("MCT_") >= 0) strayMeta = true;
+        }
+        check("no MCT metadata left in comp", !strayMeta);
+        check("state has no controllers", r.state && r.state.controllers && r.state.controllers.length === 0);
+
+        section("Result");
+        log("PASS: " + pass + "   FAIL: " + fail);
+        log("AE " + app.version + "  host " + (typeof SI_HOST !== "undefined" ? SI_HOST.version : "?") + "  build " + (typeof SI_HOST !== "undefined" ? SI_HOST.buildId : "?"));
+    } catch (fatal) {
+        fail++;
+        log("");
+        log("FATAL " + fatal.toString() + (fatal.line ? " at line " + fatal.line : ""));
+        log("PASS: " + pass + "   FAIL: " + fail);
+    } finally {
+        try { if (comp) comp.remove(); } catch (e1) { log("cleanup: could not delete test comp: " + e1.toString()); }
+        try { if (target) target.remove(); } catch (e2) { log("cleanup: could not delete target comp: " + e2.toString()); }
+        if (flush()) log("Log written to " + LOG);
+        else alert("SwitchyItchy self-test could not write " + LOG);
+    }
+})();
