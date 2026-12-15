@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.2.0 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.3.0 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.2.0", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.3.0", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
@@ -397,8 +397,11 @@
         check("slider effect exists", !!turn && turn.matchName === "ADBE Slider Control");
         check("slider is 0-based", opExpr(A.layer).indexOf('("Slider")') > 0 && opExpr(A.layer).indexOf("choice == 0") > 0);
         check("slider range clamps in expression", opExpr(A.layer).indexOf("Math.max(0, Math.min(1") > 0, opExpr(A.layer).replace(/\n/g, " "));
-        turn.property(1).setValue(1);
+        turn.property(1).setValueAtTime(0, 1);
+        turn.property(1).setValueAtTime(1, 0);
+        turn.property(1).setValueAtTime(2, 1);
         check("slider moves artwork", near(opVal(A.layer), 0) && near(opVal(C.layer), 100), opVal(A.layer) + "/" + opVal(C.layer));
+        check("slider switch keyed", turn.property(1).numKeys === 3, turn.property(1).numKeys);
         r = call("convertSwitch", { name: "Turn", type: "dropdown", force: true });
         check("convert to dropdown ok", r.ok === true, r.error);
         check("converted effect is dropdown", (function () {
@@ -406,10 +409,38 @@
             if (!cfx) return false;
             try { return cfx.property(1).isDropdownEffect === true; } catch (ce) { return false; }
         })());
+        var turnDown = ctl.effect("Turn");
+        check("dropdown conversion keeps keys", !!turnDown && turnDown.property(1).numKeys === 3, turnDown ? turnDown.property(1).numKeys : "no effect");
+        check("dropdown key times preserved", (function () {
+            var p = turnDown ? turnDown.property(1) : null;
+            return !!p && near(p.keyTime(1), 0) && near(p.keyTime(2), 1) && near(p.keyTime(3), 2);
+        })());
+        check("dropdown key values remapped", (function () {
+            var p = turnDown ? turnDown.property(1) : null;
+            return !!p && near(p.keyValue(1), 2) && near(p.keyValue(2), 1) && near(p.keyValue(3), 2);
+        })());
+        check("dropdown keys use HOLD", (function () {
+            var p = turnDown ? turnDown.property(1) : null;
+            try { return !!p && p.keyOutInterpolationType(1) === KeyframeInterpolationType.HOLD; } catch (ke) { return false; }
+        })());
         check("converted value remapped", near(ctl.effect("Turn").property(1).value, 2), ctl.effect("Turn").property(1).value);
         check("converted artwork preserved", near(opVal(C.layer), 100), opVal(C.layer));
         r = call("convertSwitch", { name: "Turn", type: "slider", force: true });
         check("convert back to slider ok", r.ok === true, r.error);
+        var turnSlider = ctl.effect("Turn");
+        check("slider conversion keeps keys", !!turnSlider && turnSlider.property(1).numKeys === 3, turnSlider ? turnSlider.property(1).numKeys : "no effect");
+        check("slider key times preserved", (function () {
+            var p = turnSlider ? turnSlider.property(1) : null;
+            return !!p && near(p.keyTime(1), 0) && near(p.keyTime(2), 1) && near(p.keyTime(3), 2);
+        })());
+        check("slider key values remapped", (function () {
+            var p = turnSlider ? turnSlider.property(1) : null;
+            return !!p && near(p.keyValue(1), 1) && near(p.keyValue(2), 0) && near(p.keyValue(3), 1);
+        })());
+        check("slider keys use LINEAR", (function () {
+            var p = turnSlider ? turnSlider.property(1) : null;
+            try { return !!p && p.keyOutInterpolationType(1) === KeyframeInterpolationType.LINEAR; } catch (ke) { return false; }
+        })());
         check("slider value remapped", near(ctl.effect("Turn").property(1).value, 1), ctl.effect("Turn").property(1).value);
         r = call("removeSwitch", { name: "Turn", force: true });
         check("slider switch removed", r.ok === true, r.error);

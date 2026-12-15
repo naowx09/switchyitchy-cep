@@ -1,46 +1,44 @@
-# SwitchyItchy 3.2.0 (CEP)
+# SwitchyItchy 3.3.0 (CEP)
 
-SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.2.0
+SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.3.0
 continues the CEP (Common Extensibility Platform) rewrite of the ScriptUI panel
 `SwitchyItchy 2.9.1.jsx`, with the same Switch, Color, controller, registry,
 expression and Essential Graphics contracts.
 
 - **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 11)
 - **Bundle:** `com.switchyitchy.cep`
-- **Built package:** `dist/SwitchyItchy-3.2.0.zxp`
+- **Built package:** `dist/SwitchyItchy-3.3.0.zxp`
 - **Compatibility marker:** metadata and expressions remain compatible with 2.9.1
 
-## What's new in 3.2.0
+## What's new in 3.3.0
 
-- Revised card layout: persistent top row (number + click-to-rename title +
-  flat muted trash), flippable middle (thumbnail with top-right flat refresh, or
-  artwork list with centered circular **+** after the last entry), and a
-  persistent bottom row with a flat Select artwork icon and the only boxed
-  button, flip.
-- Flat icons stay dim at rest and brighten on hover; trash turns red with an
-  outline. Only the flip button keeps a visible button box.
-- No grip: drag the whole card to reorder while Live key is off (buttons, title
-  text and artwork rows keep their own gestures). Live key disables card and
-  artwork reordering, and a successful key flashes the card outline yellow.
-- Plain click does nothing. **Ctrl+click** (Windows) or **Cmd+click** (macOS)
-  keys at the playhead. The keyframe toggle enables Live key mode, where a plain
-  click keys; its icon turns yellow while active.
-- Thumbnails are cached by item artwork, so reordering or renaming keeps them
-  attached without re-rendering. Only tiles whose artwork changed need a render.
-- Artwork drag shows drop targets, a "Drop here" overlay, and an "Already in this
-  item" state; Esc cancels the drag. The overlay stays upright on flipped cards.
-- Thumbnails use a fresh filename per render generation and switches with
-  existing keyframes render every state correctly.
-- Borderless empty states; the toolbar item count is removed and preview
-  rendering lives in the board footer.
+- The toolbar Render thumbnails button turns into a bright blue button whenever
+  previews need rendering (first time, artwork changed, failed preview) and
+  returns to a flat icon once rendered. The footer render button and per-card
+  refresh buttons are removed.
+- A large circular **+** tile at the end of the thumbnail grid adds Items; the
+  toolbar Add item button is removed.
+- Boxed action-button treatment on Switch/Color control cards, detail headers
+  and Color linked rows.
+- Card reordering uses a dedicated floating preview that follows the pointer.
+- Flipped artwork lists return to the thumbnail after 6 seconds without
+  interaction (paused while hovering, editing, dragging or in a modal).
+- Drop-down ↔ Slider conversion preserves keyframes with values remapped and
+  interpolation set to HOLD / LINEAR for the new type.
+- Color page now has two wide tiles below Set Color: **Link selected** and
+  **Paste Color** (one-time paint, no link).
+- Modals are simplified across the panel: no uppercase kicker/double titles, no
+  explanatory paragraphs, compact selection boxes with a refresh icon, and
+  disabled primary actions when nothing is selected.
+- All prior 3.2.0 card layout, keying, Live key, thumbnail and drag work is kept.
 
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.2.0.zxp`, or:
+2. Install the signed package by double-clicking `dist/SwitchyItchy-3.3.0.zxp`, or:
 
    ```sh
-   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.2.0.zxp"
+   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.3.0.zxp"
    ```
 
 3. In After Effects, open **Window → Extensions → SwitchyItchy**.
@@ -70,9 +68,9 @@ it is absent).
 The script performs syntax checks, manifest validation, host/manifest version
 matching, staging, signing and signature verification. Output:
 
-- `dist/SwitchyItchy-3.2.0.zxp`
-- `dist/SwitchyItchy-3.2.0.sha256`
-- `dist/verify-3.2.0.txt`
+- `dist/SwitchyItchy-3.3.0.zxp`
+- `dist/SwitchyItchy-3.3.0.sha256`
+- `dist/verify-3.3.0.txt`
 - `dist/staging/SwitchyItchy/` (unsigned staged files)
 
 Certificate password is read from `certificate/p12-password.txt`, or from the

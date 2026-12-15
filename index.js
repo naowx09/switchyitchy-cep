@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.2.0";
-    var BUILD_ID = "3.2.0_cep_8";
+    var VERSION = "3.3.0";
+    var BUILD_ID = "3.3.0_cep_9";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -226,6 +226,8 @@
         thumbs: {},
         liveKey: false,
         thumbBusy: null,
+        flipTimers: {},
+        hoverCardKey: null,
         poll: null,
         targetId: null,
         dirtyColor: false,
@@ -630,10 +632,16 @@
         } catch (e) {}
         return null;
     }
+    function colorPropsFromSel(sel) {
+        return sel ? (sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel.colorProps || [])) : [];
+    }
+    function colorShapesFromSel(sel) { return sel && sel.shapeLayers ? sel.shapeLayers : []; }
+    function layersSelectedCount(sel) { return sel && sel.layers ? sel.layers.length : 0; }
+    function selectionRefreshButton() {
+        return '<button type="button" class="selection-refresh" data-mact="refresh-selection" aria-label="Refresh selection" data-tip="Refresh Timeline selection">' + icon("refresh") + "</button>";
+    }
     function selectedLayerRows(sel) {
-        if (!sel || !sel.layers || !sel.layers.length) {
-            return '<div class="selection-empty">No layers selected.</div>';
-        }
+        if (!layersSelectedCount(sel)) return '<div class="selection-empty">Nothing selected in the Timeline.</div>';
         var rows = "";
         for (var i = 0; i < sel.layers.length; i++) {
             rows += '<div class="selection-item">' + icon(sel.layers[i].shape ? "grid" : "layers") +
@@ -641,94 +649,67 @@
         }
         return '<div class="selection-list">' + rows + "</div>";
     }
-    function selectedLayersBody(sel) {
-        return selectedLayerRows(sel);
-    }
+    function selectedLayersBody(sel) { return selectedLayerRows(sel); }
     function selectionLayersBox(sel, title) {
-        var n = sel && sel.layers ? sel.layers.length : 0;
+        var n = layersSelectedCount(sel);
         return '<div class="selection-box" id="modalSelection">' +
-            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Timeline Selection") + "</span>" +
-            '<span class="selection-count">' + plural(n, "layer") + "</span></div>" +
+            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Selection") + "</span>" +
+            '<span class="selection-count">' + plural(n, "layer") + "</span>" + selectionRefreshButton() + "</div>" +
             '<div class="selection-body">' + selectedLayersBody(sel) + "</div></div>";
     }
-    function refreshButton() {
-        return '<button class="btn small ghost" data-mact="refresh-selection" data-tip="Re-read the Timeline selection">' + icon("refresh") + "Refresh</button>";
-    }
     function selectedColorRows(sel, mode) {
-        var props = sel ? (sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel.colorProps || [])) : [];
-        var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
-        var unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
-        var html = "";
-        if (mode === "both") {
-            html += '<div class="modal-section-label">Color properties</div>';
-            if (!props.length) html += '<div class="selection-empty">No Color properties selected.</div>';
-            else {
-                html += '<div class="selection-list">';
-                for (var b = 0; b < props.length && b < 6; b++) {
-                    html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[b].label) + "</span>" +
-                        (props[b].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
-                }
-                if (props.length > 6) html += '<div class="selection-item muted"><span>+' + (props.length - 6) + " more properties</span></div>";
-                html += "</div>";
-            }
-            html += '<div class="modal-section-label" style="margin-top:8px">Shape layers</div>';
-            if (!shapes.length) html += '<div class="selection-empty">No Shape Layers selected.</div>';
-            else {
-                html += '<div class="selection-list">';
-                for (var sh = 0; sh < shapes.length && sh < 6; sh++) {
-                    html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[sh].name) + "</span></div>";
-                }
-                if (shapes.length > 6) html += '<div class="selection-item muted"><span>+' + (shapes.length - 6) + " more layers</span></div>";
-                html += "</div>";
-            }
-            html += '<div class="color-mode-note" style="padding-top:6px">Selected properties link directly. Solid fills and strokes inside selected Shape Layers also link.</div>';
-            return html;
-        }
+        var props = colorPropsFromSel(sel), shapes = colorShapesFromSel(sel), unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
+        var html = "", i;
         if (mode === "layers") {
-            if (!shapes.length) {
-                html += '<div class="selection-empty">No Shape Layers are selected in the Timeline.</div>';
-            } else {
-                html += '<div class="selection-list">';
-                for (var s = 0; s < shapes.length && s < 8; s++) {
-                    html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[s].name) + "</span></div>";
-                }
-                if (shapes.length > 8) html += '<div class="selection-item muted"><span>+' + (shapes.length - 8) + " more layers</span></div>";
-                html += "</div>";
+            if (!shapes.length) return '<div class="selection-empty">Nothing selected in the Timeline.</div>';
+            html += '<div class="selection-list">';
+            for (i = 0; i < shapes.length && i < 8; i++) {
+                html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[i].name) + "</span></div>";
             }
-            html += '<div class="color-mode-note" style="padding-top:6px">' + (unique.length
-                ? plural(unique.length, "unique color") + " found. "
-                : "No solid Fill or Stroke colors found. ") +
-                "Automatic mode supports up to 5 unique colors.</div>";
+            if (shapes.length > 8) html += '<div class="selection-item muted"><span>+' + (shapes.length - 8) + " more layers</span></div>";
+            html += "</div>";
             if (unique.length) {
                 html += '<div class="swatch-row" style="padding-top:6px">';
-                for (var u = 0; u < unique.length; u++) {
-                    html += '<span class="swatch-chip"><i style="background:' + escAttr(unique[u].hex) + '"></i>' + esc(unique[u].hex) + "</span>";
+                for (i = 0; i < unique.length; i++) {
+                    html += '<span class="swatch-chip"><i style="background:' + escAttr(unique[i].hex) + '"></i>' + esc(unique[i].hex) + "</span>";
                 }
                 html += "</div>";
             }
-            if (unique.length > 5) {
-                html += '<div class="warn-note" style="margin-top:6px">Too many unique colors (' + unique.length + '). Select fewer Shape Layers or use Selected Properties.</div>';
-            }
-        } else {
-            if (!props.length) {
-                html += '<div class="selection-empty">No Color properties selected. Select Fills, Strokes, or Color properties in the Timeline.</div>';
-            } else {
-                html += '<div class="selection-list">';
-                for (var i = 0; i < props.length && i < 10; i++) {
-                    html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[i].label) + "</span>" +
-                        (props[i].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
-                }
-                if (props.length > 10) html += '<div class="selection-item muted"><span>+' + (props.length - 10) + " more properties</span></div>";
-                html += "</div>";
-            }
-
+            if (unique.length > 5) html += '<div class="warn-note" style="margin-top:6px">Too many unique colors (' + unique.length + "). Max 5.</div>";
+            return html;
         }
+        var list = mode === "both" ? props.concat(shapes) : props;
+        if (!list.length) return '<div class="selection-empty">Nothing selected in the Timeline.</div>';
+        html += '<div class="selection-list">';
+        if (mode === "both") {
+            var total = 0;
+            for (i = 0; i < props.length && total < 10; i++, total++) {
+                html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[i].label) + "</span>" +
+                    (props[i].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
+            }
+            for (i = 0; i < shapes.length && total < 10; i++, total++) {
+                html += '<div class="selection-item">' + icon("grid") + "<span>" + esc(shapes[i].name) + "</span></div>";
+            }
+            if (props.length + shapes.length > 10) html += '<div class="selection-item muted"><span>+' + (props.length + shapes.length - 10) + " more</span></div>";
+        } else {
+            for (i = 0; i < props.length && i < 10; i++) {
+                html += '<div class="selection-item">' + icon("droplet") + "<span>" + esc(props[i].label) + "</span>" +
+                    (props[i].expressioned ? '<span class="badge">Linked</span>' : "") + "</div>";
+            }
+            if (props.length > 10) html += '<div class="selection-item muted"><span>+' + (props.length - 10) + " more properties</span></div>";
+        }
+        html += "</div>";
         return html;
+    }
+    function selectionColorsCount(sel, mode) {
+        if (mode === "layers") return colorShapesFromSel(sel).length;
+        if (mode === "both") return colorPropsFromSel(sel).length + colorShapesFromSel(sel).length;
+        return colorPropsFromSel(sel).length;
     }
     function selectionColorsBox(sel, mode, title) {
         return '<div class="selection-box" id="modalSelection">' +
-            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Timeline Selection") + "</span>" +
-            refreshButton() + "</div>" +
+            '<div class="selection-head">' + icon("cursor") + '<span class="selection-title">' + esc(title || "Selection") + "</span>" +
+            '<span class="selection-count">' + selectionColorsCount(sel, mode) + " selected</span>" + selectionRefreshButton() + "</div>" +
             '<div class="selection-body">' + selectedColorRows(sel, mode) + "</div></div>";
     }
 
@@ -756,6 +737,13 @@
     function thumbEntry(sw, item) {
         return thumbCache(sw).files[itemThumbKey(item)] || null;
     }
+    function switchNeedsRender(sw) {
+        for (var i = 0; i < sw.items.length; i++) {
+            var item = sw.items[i];
+            if ((item.linked || []).length && !thumbEntry(sw, item)) return true;
+        }
+        return false;
+    }
     function thumbUrl(path) {
         var raw = String(path || "");
         if (/^data:/i.test(raw)) return raw;
@@ -775,6 +763,28 @@
         return App.liveKey
             ? "Live key is on · click a tile to key at the playhead."
             : keyModLabel() + "+click a tile to key at the playhead.";
+    }
+    var AUTO_FLIP_MS = 6000;
+    function clearFlipTimer(key) {
+        if (App.flipTimers[key]) {
+            clearTimeout(App.flipTimers[key]);
+            delete App.flipTimers[key];
+        }
+    }
+    function scheduleAutoFlip(name, index) {
+        var key = name + "\u0000" + index;
+        clearFlipTimer(key);
+        App.flipTimers[key] = setTimeout(function () {
+            delete App.flipTimers[key];
+            if (!App.expanded[key]) return;
+            if (App.modal || drag || pendingDrag || artworkDrag || App.inlineEditing || App.hoverCardKey === key) {
+                if (App.expanded[key]) scheduleAutoFlip(name, index);
+                return;
+            }
+            if (App.page !== "switch" || App.detail !== name) return;
+            delete App.expanded[key];
+            render({ preserveScroll: true });
+        }, AUTO_FLIP_MS);
     }
     function renderSwitchCard(sw, item, index, thumb) {
         var key = sw.name + "\u0000" + index;
@@ -796,7 +806,6 @@
             '<div class="switch-body-face front">' +
             '<div class="thumb-stage">' +
             (thumb ? thumbSvg(thumb, "thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") +
-            '<button class="thumb-refresh" type="button" data-action="thumb-refresh" data-name="' + nameAttr + '" data-index="' + index + '" aria-label="Refresh this thumbnail" data-tip="Refresh this thumbnail">' + icon("refresh") + "</button>" +
             "</div></div>" +
             '<div class="switch-body-face back">' +
             '<div class="art-scroll">';
@@ -830,28 +839,20 @@
         return html;
     }
     function renderSwitchBoard(sw) {
-        var any = false;
         var html = '<div class="thumb-board" id="switchBoard">';
         for (var i = 0; i < sw.items.length; i++) {
-            var thumb = thumbEntry(sw, sw.items[i]);
-            if (thumb) any = true;
-            html += renderSwitchCard(sw, sw.items[i], i, thumb);
+            html += renderSwitchCard(sw, sw.items[i], i, thumbEntry(sw, sw.items[i]));
         }
+        html += '<div class="add-item-slot"><button class="add-item-circle" type="button" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '" aria-label="Add item" data-tip="Add item">' + icon("plus") + "</button></div>";
         html += "</div>";
-        html += '<div class="thumb-board-foot">';
-        if (!any) {
-            html += '<span class="thumb-empty-copy">' + icon("image") + "Previews not rendered yet.</span>" +
-                '<button class="btn small primary" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '">' + icon("image") + "Render thumbnails</button>";
-        } else {
-            html += '<span class="thumb-hint">' + esc(keyHintText()) + "</span>";
-        }
-        html += "</div>";
+        html += '<div class="thumb-board-foot"><span class="thumb-hint">' + esc(keyHintText()) + "</span></div>";
         return html;
     }
     function renderSwitchPage(sw) {
         var type = sw.type === "slider" ? "slider" : "dropdown";
         var control = findControl(sw.name) || { pushed: false };
         var linked = sw.linkedCount || 0;
+        var needsRender = switchNeedsRender(sw);
         var html = '<div class="page' + (App.liveKey ? " live-on" : "") + '"><div class="detail-head">';
         html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
             '<span class="detail-kicker">Switch · ' + (control.pushed ? "Published" : "Local") + "</span></div>";
@@ -872,10 +873,9 @@
             '<button type="button" class="' + (type === "dropdown" ? "active dropdown" : "") + '" data-action="switch-type" data-type="dropdown" data-name="' + escAttr(sw.name) + '">Drop-down</button>' +
             '<button type="button" class="' + (type === "slider" ? "active slider" : "") + '" data-action="switch-type" data-type="slider" data-name="' + escAttr(sw.name) + '">Slider</button>' +
             "</div>" +
-            '<button class="btn small" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "Add item</button>" +
             '<div class="switch-view-tools">' +
             '<button class="icon-btn live-key-btn' + (App.liveKey ? " active" : "") + '" type="button" data-action="toggle-live-key" aria-pressed="' + (App.liveKey ? "true" : "false") + '" aria-label="Live key" data-tip="' + escAttr(App.liveKey ? "Live key on: click tiles to key" : "Live key off: " + keyModLabel() + "+click tiles to key") + '">' + icon("keyframe") + "</button>" +
-            '<button class="icon-btn" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '" aria-label="Render thumbnails" data-tip="Render thumbnails">' + icon("image") + "</button>" +
+            '<button class="icon-btn thumb-render-btn' + (needsRender ? " needs-render" : "") + '" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '" aria-label="Render thumbnails" data-tip="' + (needsRender ? "Render thumbnails" : "Refresh thumbnails") + '">' + icon("image") + "</button>" +
             "</div></div>";
         html += "</div>";
         html += renderSwitchBoard(sw);
@@ -939,17 +939,18 @@
             '<div class="picker-actions"><button id="colorApply" class="btn primary block" data-action="color-apply" data-name="' + escAttr(co.name) + '" disabled>Set Color</button></div>' +
             "</section>";
 
-        html += '<div class="detail-toolbar">' +
-            '<button class="btn small" data-action="color-add-links" data-name="' + escAttr(co.name) + '">' + icon("link") + "Add selected</button>" +
-            '<button class="btn small" data-action="color-spill" data-name="' + escAttr(co.name) + '">' + icon("droplet") + "Spill…</button>" +
+        html += '<div class="color-actions">' +
+            '<button class="color-action primary" type="button" data-action="color-add-links" data-name="' + escAttr(co.name) + '" data-tip="Link selected properties to this Color so they follow it">' +
+            '<span class="color-action-icon">' + icon("link") + "</span><span>Link selected</span></button>" +
+            '<button class="color-action" type="button" data-action="color-spill" data-name="' + escAttr(co.name) + '" data-tip="Apply this color once to the selected properties (no link)">' +
+            '<span class="color-action-icon">' + icon("copy") + "</span><span>Paste Color</span></button>" +
             "</div>";
 
         html += '<div class="section-head"><span class="section-title">Linked properties</span><span class="count-pill">' + links.length + "</span>" +
             '<div class="section-tools"><span class="color-mode-note">' + (links.length ? "Values follow this Master Color." : "Nothing is linked yet.") + "</span></div></div>";
         if (!links.length) {
             html += '<div class="empty-inline">' + icon("link") + "<strong>No linked properties</strong>" +
-                "<span>Select fills, strokes, or color properties in the Timeline, then click Add selected.</span>" +
-                '<div class="empty-actions"><button class="btn small" data-action="color-add-links" data-name="' + escAttr(co.name) + '">' + icon("plus") + "Add selected</button></div></div>";
+                "<span>Select properties in the Timeline and use Link selected.</span></div>";
         } else {
             html += '<div class="link-list">';
             for (i = 0; i < links.length; i++) {
@@ -1068,10 +1069,9 @@
             else render({ preserveScroll: true });
         };
         openModal({
-            kicker: opts.kicker || "Confirm",
             title: opts.title || "Are you sure?",
             body: '<p class="modal-message">' + esc(confirm.message || "") + "</p>" +
-                (opts.note ? '<div class="modal-note ' + (opts.danger === false ? "" : "danger") + '">' + esc(opts.note) + "</div>" : ""),
+                (opts.note ? '<div class="modal-hint">' + esc(opts.note) + "</div>" : ""),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn ' + (opts.danger === false ? "primary" : "danger") + '" data-mact="submit">' +
                 esc(confirm.confirmLabel || opts.confirmLabel || "Confirm") + "</button>",
@@ -1118,9 +1118,7 @@
         host.innerHTML = '<div class="overlay" data-overlay>' +
             '<div class="modal' + (cfg.wide ? " wide" : "") + '" role="dialog" aria-modal="true" aria-label="' + escAttr(cfg.title || "Dialog") + '">' +
             '<div class="modal-head">' +
-            '<div class="modal-head-copy">' +
-            (cfg.kicker ? '<div class="modal-kicker">' + esc(cfg.kicker) + "</div>" : "") +
-            '<h2 class="modal-title">' + esc(cfg.title || "") + "</h2></div>" +
+            '<div class="modal-head-copy"><h2 class="modal-title">' + esc(cfg.title || "") + "</h2></div>" +
             '<button class="icon-btn modal-close" data-mact="close" aria-label="Close dialog">' + icon("x") + "</button></div>" +
             '<div class="modal-body">' + (cfg.body || "") + "</div>" +
             (cfg.footer ? '<div class="modal-foot">' + cfg.footer + "</div>" : "") +
@@ -1157,12 +1155,12 @@
     }
     function modalPrompt(cfg) {
         openModal({
-            kicker: cfg.kicker || "Edit",
             title: cfg.title || "Rename",
-            body: '<div class="field"><label class="field-label" for="promptInput">' + esc(cfg.label || "Name") + "</label>" +
+            body: '<div class="field">' +
                 '<input id="promptInput" class="input" data-autofocus type="text" value="' + escAttr(cfg.value || "") + '"' +
+                ' aria-label="' + escAttr(cfg.label || cfg.title || "Name") + '"' +
                 (cfg.placeholder ? ' placeholder="' + escAttr(cfg.placeholder) + '"' : "") + ' autocomplete="off" spellcheck="false">' +
-                (cfg.note ? '<div class="modal-note">' + esc(cfg.note) + "</div>" : "") +
+                (cfg.note ? '<div class="modal-hint">' + esc(cfg.note) + "</div>" : "") +
                 '<div class="field-error" id="promptError" hidden></div></div>',
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn primary" data-mact="submit">' + esc(cfg.submitLabel || "Save") + "</button>",
@@ -1231,12 +1229,10 @@
         var comp = App.state && App.state.comp;
         var suggested = "Master Control";
         modalPrompt({
-            kicker: "Master Control",
             title: "New Master Control",
-            label: "Layer name",
+            label: "Master Control layer name",
             value: suggested,
             submitLabel: "Create",
-            note: comp ? "A guide Null named “" + suggested + "” is added at the top of “" + comp.name + "”." : "",
             onSubmit: async function (name) {
                 var res = await perform("createController", { name: name }, { quiet: true });
                 if (res.error) { showFieldError("promptError", res.error); return false; }
@@ -1251,14 +1247,12 @@
         var sel = await loadSelection();
         var can = !!(sel && sel.canAdopt);
         openModal({
-            kicker: "Master Control",
-            title: can ? "Use selected layer" : "Cannot use this layer",
+            title: can ? "Use “" + sel.oneLayerName + "” as Master Control" : "Cannot Use This Layer",
             body: can
-                ? '<p class="modal-message">Make “' + esc(sel.oneLayerName) + "” the Master Control for this composition?</p>" +
-                  '<div class="modal-note">SwitchyItchy does not delete or duplicate the layer. It tags the layer as a user-owned Master Control and stores its registries on the layer comment.</div>'
+                ? '<p class="modal-message">The layer is tagged as a Master Control.</p>'
                 : '<p class="modal-message">' + esc(sel && sel.layerCount === 0
-                    ? "Select one layer in the Timeline first, then try again."
-                    : "The selected layer cannot host Effect Controls, or it is already a SwitchyItchy Master Control.") + "</p>",
+                    ? "Select a single layer in the Timeline."
+                    : "The layer cannot host Effect Controls or is already a Master Control.") + "</p>",
             footer: '<button class="btn ghost" data-mact="close">' + (can ? "Cancel" : "Close") + "</button>" +
                 (can ? '<button class="btn primary" data-mact="submit">Use Selected</button>' : ""),
             actions: {
@@ -1291,8 +1285,7 @@
         }
         body += "</div>";
         openModal({
-            kicker: "Master Control",
-            title: "Choose a Master Control",
+            title: "Choose Master Control",
             body: body,
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>',
             actions: {
@@ -1332,12 +1325,10 @@
     function openControllerRename() {
         var ctl = App.state.controller;
         modalPrompt({
-            kicker: "Master Control",
             title: "Rename Master Control",
-            label: "Layer name",
+            label: "New layer name",
             value: ctl.name,
             submitLabel: "Rename",
-            note: "SwitchyItchy rewrites toolkit expressions that point at this layer. Non-toolkit expressions are left untouched.",
             onSubmit: async function (name) {
                 var res = await perform("renameController", { name: name }, { quiet: true });
                 if (res.error) { showFieldError("promptError", res.error); return false; }
@@ -1351,18 +1342,17 @@
         App.addIndex = parseInt(index, 10);
         if (isNaN(App.addIndex)) App.addIndex = App.state ? App.state.controls.length : 0;
         openModal({
-            kicker: "Add control",
-            title: "What do you want to add?",
+            title: "Add Control",
             body: '<div class="choice-list">' +
                 '<button type="button" class="choice-card" data-mact="switch">' +
                 '<span class="choice-icon">' + icon("joystick") + "</span>" +
                 '<span class="choice-copy"><span class="choice-title">Switch</span>' +
-                '<span class="choice-desc">Group artwork into Items driven by a dropdown or slider control.</span></span>' +
+                '<span class="choice-desc">Group artwork into dropdown or slider items.</span></span>' +
                 '<span class="choice-chevron">' + icon("chevron-right") + "</span></button>" +
                 '<button type="button" class="choice-card" data-mact="color">' +
                 '<span class="choice-icon">' + icon("palette") + "</span>" +
                 '<span class="choice-copy"><span class="choice-title">Color</span>' +
-                '<span class="choice-desc">Link fills, strokes, and color properties to one master color.</span></span>' +
+                '<span class="choice-desc">Link fills, strokes, and colors to one master color.</span></span>' +
                 '<span class="choice-chevron">' + icon("chevron-right") + "</span></button>" +
                 "</div>",
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>',
@@ -1379,20 +1369,20 @@
     function addSwitchBody() {
         var ctx = App.addContext, sel = ctx.selection;
         return '<div class="modal-fields">' +
-            '<div class="field"><label class="field-label" for="switchName">Switch name</label>' +
-            '<input id="switchName" class="input" data-autofocus type="text" value="' + escAttr(ctx.draftName || suggestSwitchName(sel)) + '" autocomplete="off" spellcheck="false"></div>' +
-            '<div class="field"><span class="field-label">Control type</span>' +
+            '<input id="switchName" class="input" data-autofocus type="text" aria-label="Switch name" value="' + escAttr(ctx.draftName || suggestSwitchName(sel)) + '" autocomplete="off" spellcheck="false">' +
             '<div class="segmented" role="group" aria-label="Switch control type">' +
             '<button type="button" class="' + (ctx.type === "dropdown" ? "active dropdown" : "") + '" data-mact="switch-type" data-type="dropdown">Drop-down</button>' +
             '<button type="button" class="' + (ctx.type === "slider" ? "active slider" : "") + '" data-mact="switch-type" data-type="slider">Slider</button>' +
-            "</div></div>" +
-            '<div class="field"><div class="field-row"><span class="field-label">Artwork</span><span class="spacer"></span>' +
-            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
-            selectionLayersBox(sel, "Timeline Selection") + "</div>" +
+            "</div>" +
+            selectionLayersBox(sel, "Selection") +
             '<div class="field-error" id="switchError" hidden></div>' +
             "</div>";
     }
-    function makeSelectionRefresh(builder) {
+    function setModalSubmitEnabled(enabled) {
+        var btn = document.querySelector('.modal [data-mact="submit"]');
+        if (btn) btn.disabled = !enabled;
+    }
+    function makeSelectionRefresh(builder, after) {
         return async function () {
             var sel = await loadSelection();
             if (sel) App.addContext.selection = sel;
@@ -1400,6 +1390,7 @@
             if (box) box.outerHTML = builder(App.addContext.selection);
             var errors = document.querySelectorAll(".modal .field-error");
             for (var i = 0; i < errors.length; i++) errors[i].hidden = true;
+            if (typeof after === "function") after(App.addContext.selection);
         };
     }
     async function openAddSwitch(index) {
@@ -1421,7 +1412,7 @@
                         b.className = b.getAttribute("data-type") === ctx.type ? "active " + ctx.type : "";
                     });
                 },
-                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Timeline Selection"); }),
+                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Selection"); }),
                 "submit": function () { createSwitchFromModal(); }
             }
         });
@@ -1448,8 +1439,7 @@
         if (res.confirm) {
             closeModal();
             confirmAction(res, "createSwitch", payload, {
-                kicker: "New Switch",
-                title: "Replace existing links?",
+                title: "Replace Existing Links",
                 onDone: function () { finishAfterControlChange(); }
             });
             return;
@@ -1465,17 +1455,8 @@
         render({ preserveScroll: true });
     }
     function addItemsBody() {
-        var ctx = App.addContext;
-        var sw = findSwitch(ctx.name) || { items: [] };
-        var at = ctx.index === null || ctx.index === undefined ? sw.items.length : ctx.index;
-        var n = ctx.selection && ctx.selection.layers ? ctx.selection.layers.length : 0;
         return '<div class="modal-fields">' +
-            '<div class="modal-note">New Items are inserted at position ' + (at + 1) + " of " + (sw.items.length + 1) +
-            " in “" + esc(ctx.name) + "”.</div>" +
-            '<div class="field"><div class="field-row"><span class="field-label">Artwork layers</span><span class="spacer"></span>' +
-            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
-            selectionLayersBox(ctx.selection, "Timeline Selection") + "</div>" +
-            '<div class="field-help">' + (n ? "Each selected layer becomes one Item. Layers with foreign expressions are skipped." : "Select artwork layers in the Timeline, then Refresh.") + "</div>" +
+            selectionLayersBox(App.addContext.selection, "Selection") +
             '<div class="field-error" id="itemsError" hidden></div>' +
             "</div>";
     }
@@ -1486,14 +1467,13 @@
         if (isNaN(at)) at = null;
         App.addContext = { name: name, index: at, selection: sel };
         openModal({
-            kicker: "Add Items",
-            title: "Add to “" + name + "”",
+            title: "Add Items to “" + name + "”",
             body: addItemsBody(),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn ghost" data-mact="empty-item">Add Empty Item</button>' +
-                '<button class="btn primary" data-mact="submit">Add Selected</button>',
+                '<button class="btn primary" data-mact="submit"' + (layersSelectedCount(sel) ? "" : " disabled") + '>Add Selected</button>',
             actions: {
-                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Timeline Selection"); }),
+                "refresh-selection": makeSelectionRefresh(function (sel) { return selectionLayersBox(sel, "Selection"); }, function (sel) { setModalSubmitEnabled(layersSelectedCount(sel) > 0); }),
                 "empty-item": function () {
                     closeModal();
                     performConfirmed("addItems", {
@@ -1508,7 +1488,7 @@
                     var ctx = App.addContext;
                     var ids = [];
                     if (ctx.selection && ctx.selection.layers) for (var i = 0; i < ctx.selection.layers.length; i++) ids.push(ctx.selection.layers[i].id);
-                    if (!ids.length) { showFieldError("itemsError", "Select one or more artwork layers in the Timeline first."); return; }
+                    if (!ids.length) { showFieldError("itemsError", "Select artwork layers in the Timeline."); return; }
                     var payload = { name: ctx.name, layerIds: ids, insertAt: ctx.index };
                     setModalBusy(true);
                     var res = await perform("addItems", payload, { quiet: true });
@@ -1516,8 +1496,7 @@
                     if (res.confirm) {
                         closeModal();
                         confirmAction(res, "addItems", payload, {
-                            kicker: "Add Items",
-                            title: "Replace existing links?",
+                            title: "Replace Existing Links",
                             onDone: function () { App.publish = null; render({ preserveScroll: true }); }
                         });
                         return;
@@ -1531,12 +1510,8 @@
         });
     }
     function addArtworkBody() {
-        var ctx = App.addContext;
         return '<div class="modal-fields">' +
-            '<div class="modal-note">Selected layers will be linked to Item “' + esc(ctx.label) + "” of “" + esc(ctx.name) + "”.</div>" +
-            '<div class="field"><div class="field-row"><span class="field-label">Artwork layers</span><span class="spacer"></span>' +
-            '<button type="button" class="btn small ghost" data-mact="refresh-selection">' + icon("refresh") + "Refresh</button></div>" +
-            selectionLayersBox(ctx.selection, "Timeline Selection") + "</div>" +
+            selectionLayersBox(App.addContext.selection, "Selection") +
             '<div class="field-error" id="artworkError" hidden></div>' +
             "</div>";
     }
@@ -1546,18 +1521,17 @@
         var sel = await loadSelection();
         App.addContext = { name: name, index: index, label: sw.items[index].label, selection: sel };
         openModal({
-            kicker: "Link Artwork",
-            title: "Add artwork to “" + sw.items[index].label + "”",
+            title: "Add Artwork to “" + sw.items[index].label + "”",
             body: addArtworkBody(),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
-                '<button class="btn primary" data-mact="submit">Link Selected</button>',
+                '<button class="btn primary" data-mact="submit"' + (layersSelectedCount(sel) ? "" : " disabled") + '>Link Selected</button>',
             actions: {
-                "refresh-selection": makeSelectionRefresh(function (s) { return selectionLayersBox(s, "Timeline Selection"); }),
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionLayersBox(s, "Selection"); }, function (s) { setModalSubmitEnabled(layersSelectedCount(s) > 0); }),
                 "submit": async function () {
                     var ctx = App.addContext;
                     var ids = [];
                     if (ctx.selection && ctx.selection.layers) for (var i = 0; i < ctx.selection.layers.length; i++) ids.push(ctx.selection.layers[i].id);
-                    if (!ids.length) { showFieldError("artworkError", "Select artwork layers in the Timeline first."); return; }
+                    if (!ids.length) { showFieldError("artworkError", "Select artwork layers in the Timeline."); return; }
                     var payload = { name: ctx.name, index: ctx.index, layerIds: ids };
                     setModalBusy(true);
                     var res = await perform("addArtwork", payload, { quiet: true });
@@ -1565,8 +1539,7 @@
                     if (res.confirm) {
                         closeModal();
                         confirmAction(res, "addArtwork", payload, {
-                            kicker: "Link Artwork",
-                            title: "Replace existing links?",
+                            title: "Replace Existing Links",
                             onDone: function () { render({ preserveScroll: true }); }
                         });
                         return;
@@ -1578,30 +1551,30 @@
             }
         });
     }
+    function colorSelectionReady(sel, mode) {
+        if (mode === "layers") {
+            var shapes = colorShapesFromSel(sel), unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
+            return shapes.length > 0 && unique.length > 0 && unique.length <= 5;
+        }
+        return colorPropsFromSel(sel).length > 0;
+    }
     function addColorBody() {
         var ctx = App.addContext, sel = ctx.selection;
-        var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
-        var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
-        var unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
+        var props = colorPropsFromSel(sel), unique = sel && sel.uniqueColors ? sel.uniqueColors : [];
         var consolidate = ctx.mode !== "layers";
         return '<div class="modal-fields">' +
-            '<div class="field"><label class="field-label" for="colorName">Color name</label>' +
-            '<input id="colorName" class="input" data-autofocus type="text" value="' + escAttr(ctx.draftName || "Color") + '" autocomplete="off" spellcheck="false"></div>' +
-            '<div class="field"><span class="field-label">How should the colors be split?</span>' +
-            '<div class="mode-list" role="radiogroup" aria-label="Colour split mode">' +
+            '<input id="colorName" class="input" data-autofocus type="text" aria-label="Color name" value="' + escAttr(ctx.draftName || "Color") + '" autocomplete="off" spellcheck="false">' +
+            '<div class="mode-list" role="radiogroup" aria-label="Color mode">' +
             '<button type="button" class="mode-card' + (consolidate ? " active" : "") + '" data-mact="color-mode" data-mode="properties" role="radio" aria-checked="' + (consolidate ? "true" : "false") + '">' +
             '<span class="mode-top"><span class="mode-dot"></span><span class="mode-title">Consolidate</span>' +
-            '<span class="mode-count">' + plural(props.length, "link") + " → 1 control</span></span>" +
-            '<span class="mode-desc">Everything selected shares one master color. Selected fills, strokes, text colors and color properties.</span></button>' +
+            '<span class="mode-count">' + plural(props.length, "property", "properties") + " → 1 control</span></span>" +
+            '<span class="mode-desc">One shared master color.</span></button>' +
             '<button type="button" class="mode-card' + (!consolidate ? " active" : "") + '" data-mact="color-mode" data-mode="layers" role="radio" aria-checked="' + (!consolidate ? "true" : "false") + '">' +
             '<span class="mode-top"><span class="mode-dot"></span><span class="mode-title">Split by color</span>' +
             '<span class="mode-count">' + plural(unique.length, "color") + " → " + plural(unique.length, "control") + "</span></span>" +
-            '<span class="mode-desc">Each distinct color in the selected shape layers keeps its own control.</span></button>' +
+            '<span class="mode-desc">One control per distinct color.</span></button>' +
             "</div>" +
-            '<div class="mode-note">' + (consolidate
-                ? (props.length ? (props.length === 1 ? "This property will follow one master color." : "These " + plural(props.length, "property", "properties") + " will all follow one master color.") : "Select color properties, fills or strokes first.")
-                : (unique.length ? plural(shapes.length, "shape layer") + " · " + plural(unique.length, "distinct color") + "." : "Select one or more Shape Layers first.")) + "</div></div>" +
-            '<div class="field">' + selectionColorsBox(sel, ctx.mode, ctx.mode === "layers" ? "Distinct colors" : "Selected colors") + "</div>" +
+            selectionColorsBox(sel, ctx.mode, "Selection") +
             '<div class="field-error" id="colorError" hidden></div>' +
             "</div>";
     }
@@ -1609,20 +1582,24 @@
         if (!App.state || !App.state.controller) { toast("error", "Choose a Master Control first."); return; }
         var sel = await loadSelection();
         App.addContext = { index: isNaN(index) ? null : index, selection: sel, mode: "properties", draftName: "Color" };
+        var ready = colorSelectionReady(sel, "properties");
         openModal({
             title: "Create a Color",
             body: addColorBody(),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
-                '<button class="btn primary" data-mact="submit">Create Color</button>',
+                '<button class="btn primary" data-mact="submit"' + (ready ? "" : " disabled") + '>Create Color</button>',
             actions: {
                 "color-mode": function (el) {
                     var ctx = App.addContext;
                     ctx.draftName = inputValue("colorName") || ctx.draftName;
                     ctx.mode = el.getAttribute("data-mode") === "layers" ? "layers" : "properties";
                     updateModalBody(addColorBody());
+                    setModalSubmitEnabled(colorSelectionReady(ctx.selection, ctx.mode));
                 },
                 "refresh-selection": makeSelectionRefresh(function (s) {
-                    return selectionColorsBox(s, App.addContext.mode, App.addContext.mode === "layers" ? "Shape Layers" : "Color Properties");
+                    return selectionColorsBox(s, App.addContext.mode, "Selection");
+                }, function (s) {
+                    setModalSubmitEnabled(colorSelectionReady(s, App.addContext.mode));
                 }),
                 "submit": async function () {
                     var ctx = App.addContext, sel = ctx.selection;
@@ -1633,18 +1610,18 @@
                         var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
                         for (var i = 0; i < props.length; i++) payload.propRefs.push(props[i].ref);
                         if (!payload.propRefs.length) {
-                            showFieldError("colorError", "Select one or more Color properties, Fills, Strokes, or groups containing solid colors.");
+                            showFieldError("colorError", "Select color properties in the Timeline.");
                             return;
                         }
                     } else {
                         var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
                         for (var j = 0; j < shapes.length; j++) payload.shapeLayerIds.push(shapes[j].id);
                         if (!payload.shapeLayerIds.length) {
-                            showFieldError("colorError", "Select one or more Shape Layers in the Timeline.");
+                            showFieldError("colorError", "Select Shape Layers in the Timeline.");
                             return;
                         }
                         if (sel.uniqueColors && sel.uniqueColors.length > 5) {
-                            showFieldError("colorError", "Automatic mode supports up to 5 unique colors. Select fewer Shape Layers.");
+                            showFieldError("colorError", "Max 5 unique colors.");
                             return;
                         }
                     }
@@ -1658,34 +1635,35 @@
             }
         });
     }
+    function linkSelectionReady(sel) {
+        return colorPropsFromSel(sel).length + colorShapesFromSel(sel).length > 0;
+    }
     function addColorLinksBody() {
-        var ctx = App.addContext;
         return '<div class="modal-fields">' +
-            '<div class="field">' + selectionColorsBox(ctx.selection, "both", "Timeline Selection") + "</div>" +
-            '<div class="field-help">Select color properties, Fills/Strokes, or Shape Layers in the Timeline.</div>' +
+            selectionColorsBox(App.addContext.selection, "both", "Selection") +
             '<div class="field-error" id="linksError" hidden></div>' +
             "</div>";
     }
     async function openAddColorLinks(name) {
         var sel = await loadSelection();
         App.addContext = { name: name, selection: sel };
+        var ready = linkSelectionReady(sel);
         openModal({
-            kicker: "Color",
-            title: "Add to “" + name + "”",
+            title: "Link selected to “" + name + "”",
             body: addColorLinksBody(),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
-                '<button class="btn primary" data-mact="submit">Link Selected</button>',
+                '<button class="btn primary" data-mact="submit"' + (ready ? "" : " disabled") + '>Link Selected</button>',
             actions: {
-                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "both", "Timeline Selection"); }),
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "both", "Selection"); }, function (s) { setModalSubmitEnabled(linkSelectionReady(s)); }),
                 "submit": async function () {
                     var ctx = App.addContext, sel = ctx.selection;
                     var payload = { name: ctx.name, propRefs: [], shapeLayerIds: [] };
-                    var props = sel && sel.colorTargets && sel.colorTargets.length ? sel.colorTargets : (sel && sel.colorProps ? sel.colorProps : []);
+                    var props = colorPropsFromSel(sel);
                     for (var i = 0; i < props.length; i++) payload.propRefs.push(props[i].ref);
-                    var shapes = sel && sel.shapeLayers ? sel.shapeLayers : [];
+                    var shapes = colorShapesFromSel(sel);
                     for (var j = 0; j < shapes.length; j++) payload.shapeLayerIds.push(shapes[j].id);
                     if (!payload.propRefs.length && !payload.shapeLayerIds.length) {
-                        showFieldError("linksError", "Nothing is selected. Select color properties or Shape Layers in the Timeline.");
+                        showFieldError("linksError", "Nothing selected in the Timeline.");
                         return;
                     }
                     setModalBusy(true);
@@ -1694,8 +1672,7 @@
                     if (res.confirm) {
                         closeModal();
                         confirmAction(res, "addColors", payload, {
-                            kicker: "Link Colors",
-                            title: "Replace existing links?",
+                            title: "Replace Existing Links",
                             onDone: function () { render({ preserveScroll: true }); }
                         });
                         return;
@@ -1707,24 +1684,34 @@
             }
         });
     }
-    function openSpill(name) {
+    function pasteSelectionReady(sel) { return colorPropsFromSel(sel).length > 0; }
+    function pasteColorBody() {
+        return '<div class="modal-fields">' +
+            selectionColorsBox(App.addContext.selection, "properties", "Selection") +
+            '<div class="modal-hint">Sets the value once — no link.</div>' +
+            '<div class="field-error" id="pasteError" hidden></div>' +
+            "</div>";
+    }
+    async function openPasteColor(name) {
+        var sel = await loadSelection();
+        App.addContext = { name: name, selection: sel };
+        var ready = pasteSelectionReady(sel);
         openModal({
-            kicker: "Color",
-            title: "Spill “" + name + "”",
-            body: '<p class="modal-message">Apply this master color to the color properties selected in the Timeline.</p>' +
-                '<div class="modal-note">Select fills, strokes, or color properties first. Properties that already have expressions are skipped.</div>',
+            title: "Paste “" + name + "”",
+            body: pasteColorBody(),
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
-                '<button class="btn primary" data-mact="submit">Spill Color</button>',
+                '<button class="btn primary" data-mact="submit"' + (ready ? "" : " disabled") + '>Paste Color</button>',
             actions: {
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "properties", "Selection"); }, function (s) { setModalSubmitEnabled(pasteSelectionReady(s)); }),
                 submit: async function () {
                     setModalBusy(true);
-                    var res = await perform("spillColor", { name: name }, { quiet: true });
+                    var res = await perform("spillColor", { name: App.addContext.name }, { quiet: true });
                     setModalBusy(false);
                     if (res.ok) {
                         closeModal();
                         render({ preserveScroll: true });
                     } else if (res.error) {
-                        toast("error", res.error);
+                        showFieldError("pasteError", res.error);
                     }
                 }
             }
@@ -1736,10 +1723,8 @@
         for (var i = 0; i < list.length; i++) if (list[i].name !== name) others.push(list[i].name);
         if (!others.length) {
             openModal({
-                kicker: "Color",
-                title: "Nothing to combine",
-                body: '<p class="modal-message">“' + esc(name) + "” is the only Color on this Master Control.</p>" +
-                    '<div class="modal-note">Create another Color first, then combine one into the other.</div>',
+                title: "Nothing to Combine",
+                body: '<p class="modal-message">Only one Color exists on this Master Control.</p>',
                 footer: '<button class="btn primary" data-mact="close">Close</button>'
             });
             return;
@@ -1749,12 +1734,9 @@
             options += '<option value="' + escAttr(others[j]) + '">' + esc(others[j]) + "</option>";
         }
         openModal({
-            kicker: "Color",
             title: "Combine into “" + name + "”",
-            body: '<div class="field"><label class="field-label" for="combineSource">Color to combine</label>' +
-                '<select id="combineSource" class="input" data-autofocus>' + options + "</select>" +
-                '<div class="field-help">Every property linked to the source Color is moved to “' + esc(name) + '”, and the source Color is removed.</div></div>' +
-                '<div class="modal-note danger">' + esc(name) + " keeps its current color value.</div>",
+            body: '<select id="combineSource" class="input" data-autofocus aria-label="Source color">' + options + "</select>" +
+                '<div class="modal-hint">Its links move here; the source Color is removed.</div>',
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn danger" data-mact="submit">Combine Colors</button>',
             actions: {
@@ -1843,7 +1825,7 @@
             { label: "Push to Essential Graphics", icon: "upload", action: "push-control", attrs: { name: name, kind: kind } },
             { label: "Show in Effect Controls", icon: "panel", action: "focus-control", attrs: { name: name } },
             { sep: true },
-            { label: kind === "color" ? "Add linked properties" : "Rename Switch", icon: kind === "color" ? "link" : "pencil", action: kind === "color" ? "color-add-links" : "switch-rename", attrs: { name: name } },
+            { label: kind === "color" ? "Link selected properties…" : "Rename Switch", icon: kind === "color" ? "link" : "pencil", action: kind === "color" ? "color-add-links" : "switch-rename", attrs: { name: name } },
             { label: kind === "color" ? "Rename Color" : "Select artwork", icon: kind === "color" ? "pencil" : "cursor", action: kind === "color" ? "color-rename" : "switch-select-artwork", attrs: { name: name } },
             { sep: true },
             { label: kind === "color" ? "Remove Color" : "Remove Switch", icon: "trash", action: kind === "color" ? "color-remove" : "switch-remove", attrs: { name: name }, danger: true }
@@ -1866,8 +1848,8 @@
         openMenu(anchor, [
             { header: "Color" },
             { label: "Rename Color", icon: "pencil", action: "color-rename", attrs: { name: name } },
-            { label: "Add linked properties", icon: "link", action: "color-add-links", attrs: { name: name } },
-            { label: "Spill color…", icon: "droplet", action: "color-spill", attrs: { name: name } },
+            { label: "Link selected properties…", icon: "link", action: "color-add-links", attrs: { name: name } },
+            { label: "Paste color to selection…", icon: "copy", action: "color-spill", attrs: { name: name } },
             { label: "Combine into…", icon: "merge", action: "color-combine", attrs: { name: name } },
             { label: "Select linked layers", icon: "cursor", action: "color-select-layers", attrs: { name: name } },
             { sep: true },
@@ -1895,12 +1877,10 @@
     function openSwitchRename(name) {
         if (!findSwitch(name)) return;
         modalPrompt({
-            kicker: "Switch",
             title: "Rename Switch",
-            label: "Switch name",
+            label: "New Switch name",
             value: name,
             submitLabel: "Rename",
-            note: "Linked artwork and published Essential Graphics names are updated to match.",
             onSubmit: async function (value) {
                 var res = await perform("renameSwitch", { name: name, to: value }, { quiet: true });
                 if (res.error) { showFieldError("promptError", res.error); return false; }
@@ -1913,12 +1893,10 @@
     function openColorRename(name) {
         if (!findColor(name)) return;
         modalPrompt({
-            kicker: "Color",
             title: "Rename Color",
-            label: "Color name",
+            label: "New Color name",
             value: name,
             submitLabel: "Rename",
-            note: "Linked properties and published Essential Graphics names are updated to match.",
             onSubmit: async function (value) {
                 var res = await perform("renameColor", { name: name, to: value }, { quiet: true });
                 if (res.error) { showFieldError("promptError", res.error); return false; }
@@ -1933,12 +1911,10 @@
         var item = sw && sw.items[index];
         if (!item) return;
         modalPrompt({
-            kicker: "Item " + (index + 1),
             title: "Rename Item",
-            label: "Item name",
+            label: "New Item name",
             value: item.label,
             submitLabel: "Rename",
-            note: sw.type === "slider" ? "A Slider Switch shows this name as a reference only." : "The Drop-down Item list is updated immediately.",
             onSubmit: async function (value) {
                 var res = await perform("renameItem", { name: name, index: index, label: value }, { quiet: true });
                 if (res.error) { showFieldError("promptError", res.error); return false; }
@@ -2084,20 +2060,17 @@
         });
     }
 
-    async function renderThumbnails(name, index) {
+    async function renderThumbnails(name) {
         if (App.thumbBusy) return;
         var sw = findSwitch(name);
         if (!sw) return;
         App.thumbBusy = name;
         render({ preserveScroll: true });
-        var payload = { name: name };
-        if (index !== undefined && index !== null && !isNaN(index)) payload.index = index;
-        var res = await perform("renderSwitchThumbnails", payload, { quiet: true, silent: true });
+        var res = await perform("renderSwitchThumbnails", { name: name }, { quiet: true, silent: true });
         App.thumbBusy = null;
         if (res.ok) {
             var entry = thumbCache(sw), files = (res.res && res.res.files) || [];
-            var single = index !== undefined && index !== null && !isNaN(index);
-            if (!single) entry.files = {};
+            entry.files = {};
             for (var i = 0; i < files.length; i++) {
                 var item = sw.items[files[i].index];
                 if (!item) continue;
@@ -2130,7 +2103,6 @@
             render({ preserveScroll: true });
         },
         "thumb-render": function (el) { renderThumbnails(el.getAttribute("data-name")); },
-        "thumb-refresh": function (el) { renderThumbnails(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10)); },
         "noop": function () {},
         "thumb-key": async function (el, e) {
             if (e && e.target && e.target.closest && e.target.closest("[data-drag-handle]")) return;
@@ -2160,9 +2132,9 @@
             else if (res.error) toast("error", res.error);
         },
         "controller-remove": async function () {
+            var ctl = App.state && App.state.controller;
             await performConfirmed("removeController", {}, {
-                kicker: "Master Control",
-                title: "Remove Master Control",
+                title: ctl && ctl.ownership === "USER" ? "Remove from SwitchyItchy" : "Remove Master Control",
                 onDone: function () {
                     App.page = "workspace";
                     App.detail = null;
@@ -2200,8 +2172,7 @@
             var sw = findSwitch(name);
             if (!sw || sw.type === type) return;
             await performConfirmed("convertSwitch", { name: name, type: type }, {
-                kicker: "Switch Type",
-                title: "Convert Switch type",
+                title: "Convert Switch",
                 confirmLabel: "Convert",
                 onDone: function () { render({ preserveScroll: true }); }
             });
@@ -2209,9 +2180,9 @@
         "switch-rename": function (el) { openSwitchRename(el.getAttribute("data-name")); },
         "color-rename": function (el) { openColorRename(el.getAttribute("data-name")); },
         "switch-remove": async function (el) {
-            await performConfirmed("removeSwitch", { name: el.getAttribute("data-name") }, {
-                kicker: "Switch",
-                title: "Remove Switch",
+            var removeName = el.getAttribute("data-name");
+            await performConfirmed("removeSwitch", { name: removeName }, {
+                title: "Remove Switch “" + removeName + "”",
                 onDone: function () {
                     App.page = "workspace";
                     App.detail = null;
@@ -2221,9 +2192,9 @@
             });
         },
         "color-remove": async function (el) {
-            await performConfirmed("removeColor", { name: el.getAttribute("data-name") }, {
-                kicker: "Color",
-                title: "Remove Color",
+            var removeColorName = el.getAttribute("data-name");
+            await performConfirmed("removeColor", { name: removeColorName }, {
+                title: "Remove Color “" + removeColorName + "”",
                 onDone: function () {
                     App.page = "workspace";
                     App.detail = null;
@@ -2249,7 +2220,11 @@
             var name = el.getAttribute("data-name");
             var index = el.getAttribute("data-index");
             var key = name + "\u0000" + index;
-            App.expanded[key] = !App.expanded[key];
+            var open = !App.expanded[key];
+            if (open) App.expanded[key] = true;
+            else delete App.expanded[key];
+            if (open) scheduleAutoFlip(name, Number(index));
+            else clearFlipTimer(key);
             render({ preserveScroll: true });
         },
         "item-select": async function (el) {
@@ -2269,12 +2244,15 @@
             openItemRename(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10));
         },
         "item-remove": async function (el) {
+            var removeSwitchName = el.getAttribute("data-name");
+            var removeIndex = parseInt(el.getAttribute("data-index"), 10);
+            var removeSw = findSwitch(removeSwitchName);
+            var removeLabel = removeSw && removeSw.items[removeIndex] ? removeSw.items[removeIndex].label : "";
             await performConfirmed("removeItem", {
-                name: el.getAttribute("data-name"),
-                index: parseInt(el.getAttribute("data-index"), 10)
+                name: removeSwitchName,
+                index: removeIndex
             }, {
-                kicker: "Item",
-                title: "Remove Item",
+                title: "Remove Item" + (removeLabel ? " “" + removeLabel + "”" : ""),
                 onDone: function () {
                     App.expanded = {};
                     render({ preserveScroll: true });
@@ -2295,7 +2273,7 @@
         },
         "color-apply": function (el) { applyColorValue(el.getAttribute("data-name")); },
         "color-add-links": function (el) { openAddColorLinks(el.getAttribute("data-name")); },
-        "color-spill": function (el) { openSpill(el.getAttribute("data-name")); },
+        "color-spill": function (el) { openPasteColor(el.getAttribute("data-name")); },
         "color-combine": function (el) { openCombine(el.getAttribute("data-name")); },
         "color-merge-start": function () {},
         "color-select-layers": async function (el) {
@@ -2397,7 +2375,7 @@
             }
         }
         drag.dropIndex = k;
-        var ref = cards[k] || null;
+        var ref = cards[k] || container.querySelector(".add-item-slot");
         if (ref) {
             if (drag.placeholder.nextSibling !== ref || drag.placeholder.parentNode !== container) container.insertBefore(drag.placeholder, ref);
         } else if (drag.placeholder.parentNode !== container) {
@@ -2405,6 +2383,22 @@
         } else if (drag.placeholder !== container.lastChild) {
             container.appendChild(drag.placeholder);
         }
+    }
+    function buildCardDragGhost(card) {
+        var name = card.getAttribute("data-name") || "";
+        var index = parseInt(card.getAttribute("data-item-index"), 10);
+        var titleEl = card.querySelector(".card-title");
+        var label = titleEl ? titleEl.textContent : "";
+        var num = (index + 1 < 10 ? "0" : "") + (index + 1);
+        var sw = findSwitch(name);
+        var item = sw && sw.items[index] ? sw.items[index] : null;
+        var thumb = sw && item ? thumbEntry(sw, item) : null;
+        var ghost = document.createElement("div");
+        ghost.className = "card-drag-ghost";
+        ghost.innerHTML = '<span class="card-drag-ghost-thumb">' + (thumb ? thumbSvg(thumb, "card-drag-ghost-img") : icon("image")) + "</span>" +
+            '<span class="card-drag-ghost-copy"><span class="card-drag-ghost-num">' + num + "</span>" +
+            '<span class="card-drag-ghost-title">' + esc(label) + "</span></span>";
+        return ghost;
     }
     function beginDragGhost() {
         if (!drag) return;
@@ -2414,13 +2408,19 @@
         drag.card = card;
         drag.offsetX = drag.startX - rect.left;
         drag.offsetY = drag.startY - rect.top;
-        var ghost = card.cloneNode(true);
-        ghost.classList.add("drag-ghost");
-        ghost.classList.remove("dragging", "flipped", "selected", "art-drop-target", "art-drop-same", "art-drop-eligible");
-        ghost.style.width = Math.max(160, rect.width - 14) + "px";
-        if (drag.kind !== "control") ghost.style.height = rect.height + "px";
-        ghost.style.left = rect.left + "px";
-        ghost.style.top = rect.top + "px";
+        var ghost;
+        if (drag.kind === "control") {
+            ghost = card.cloneNode(true);
+            ghost.classList.add("drag-ghost");
+            ghost.classList.remove("dragging");
+            ghost.style.width = Math.max(160, rect.width - 14) + "px";
+            ghost.style.left = rect.left + "px";
+            ghost.style.top = rect.top + "px";
+        } else {
+            ghost = buildCardDragGhost(card);
+            ghost.style.left = (drag.startX + 16) + "px";
+            ghost.style.top = (drag.startY + 16) + "px";
+        }
         document.body.appendChild(ghost);
         drag.ghost = ghost;
         var placeholder = document.createElement("div");
@@ -2591,10 +2591,8 @@
     }
     function openMergeConfirm(source, target) {
         openModal({
-            kicker: "Color",
-            title: "Combine colors",
-            body: '<p class="modal-message">Combine “' + esc(source) + '” into “' + esc(target) + '”?</p>' +
-                '<div class="modal-note">Linked properties move to “' + esc(target) + '”. “' + esc(source) + '” is removed.</div>',
+            title: "Combine “" + source + "” into “" + target + "”",
+            body: '<p class="modal-message">Links move; “' + esc(source) + '” is removed.</p>',
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn primary" data-mact="submit">Combine</button>',
             actions: {
@@ -2659,17 +2657,26 @@
                 if (Math.abs(e.clientX - pendingDrag.startX) < 5 && Math.abs(e.clientY - pendingDrag.startY) < 5) return;
                 pendingDrag.active = true;
                 drag = pendingDrag;
+                pendingDrag = null;
                 beginDragGhost();
                 suppressClickUntil = Date.now() + 400;
             }
             if (!drag) return;
             if (drag.ghost) {
-                var ghostLeft = e.clientX - drag.offsetX + 18;
-                var ghostTop = e.clientY - drag.offsetY + 16;
-                var maxLeft = window.innerWidth - (drag.ghost.offsetWidth || 200) - 4;
-                var maxTop = window.innerHeight - 40;
-                drag.ghost.style.left = Math.round(Math.max(4, Math.min(ghostLeft, maxLeft))) + "px";
-                drag.ghost.style.top = Math.round(Math.max(4, Math.min(ghostTop, maxTop))) + "px";
+                if (drag.kind === "control") {
+                    var ghostLeft = e.clientX - drag.offsetX + 18;
+                    var ghostTop = e.clientY - drag.offsetY + 16;
+                    var maxLeft = window.innerWidth - (drag.ghost.offsetWidth || 200) - 4;
+                    var maxTop = window.innerHeight - 40;
+                    drag.ghost.style.left = Math.round(Math.max(4, Math.min(ghostLeft, maxLeft))) + "px";
+                    drag.ghost.style.top = Math.round(Math.max(4, Math.min(ghostTop, maxTop))) + "px";
+                } else {
+                    var gw = drag.ghost.offsetWidth || 190, gh = drag.ghost.offsetHeight || 56;
+                    var gLeft = Math.max(6, Math.min(e.clientX + 16, window.innerWidth - gw - 6));
+                    var gTop = Math.max(6, Math.min(e.clientY + 16, window.innerHeight - gh - 6));
+                    drag.ghost.style.left = Math.round(gLeft) + "px";
+                    drag.ghost.style.top = Math.round(gTop) + "px";
+                }
             }
             drag.lastX = e.clientX;
             drag.lastY = e.clientY;
@@ -2813,7 +2820,8 @@
         document.addEventListener("keydown", function (e) {
             if (e.key === "Escape") {
                 if (artworkDrag) { clearArtworkDrag(); e.preventDefault(); return; }
-                if (drag) { clearDrag(); e.preventDefault(); return; }
+                if (drag) { clearDrag(); pendingDrag = null; e.preventDefault(); return; }
+                pendingDrag = null;
                 if (mergeDrag) { clearMergeDrag(); e.preventDefault(); return; }
                 if (App.menu) { closeMenu(); e.preventDefault(); return; }
                 if (App.modal) { closeModal(); e.preventDefault(); return; }
@@ -2843,6 +2851,22 @@
             }
         });
 
+        document.addEventListener("mouseover", function (e) {
+            var cardEl = e.target.closest ? e.target.closest(".switch-card") : null;
+            if (!cardEl) return;
+            var key = (cardEl.getAttribute("data-switch") || "") + "\u0000" + cardEl.getAttribute("data-item-index");
+            App.hoverCardKey = key;
+            if (App.expanded[key]) clearFlipTimer(key);
+        });
+        document.addEventListener("mouseout", function (e) {
+            var cardEl = e.target.closest ? e.target.closest(".switch-card") : null;
+            if (!cardEl) return;
+            if (e.relatedTarget && cardEl.contains(e.relatedTarget)) return;
+            var name = cardEl.getAttribute("data-switch") || "";
+            var key = name + "\u0000" + cardEl.getAttribute("data-item-index");
+            if (App.hoverCardKey === key) App.hoverCardKey = null;
+            if (App.expanded[key]) scheduleAutoFlip(name, cardEl.getAttribute("data-item-index"));
+        });
         document.addEventListener("mouseover", function (e) {
             if (drag) return;
             var el = e.target.closest ? e.target.closest("[data-tip]") : null;

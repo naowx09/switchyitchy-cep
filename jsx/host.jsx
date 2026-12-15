@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.2.0 - CEP host
+ * SWITCHYITCHY 3.3.0 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.2.0";
+    var VERSION = "3.3.0";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.2.0_cep_8";
+    var BUILD_ID = "3.3.0_cep_9";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -896,6 +896,19 @@ var SI_HOST = (function () {
         try { current = oldProp.value; } catch (ignoreCurrent) {}
         labelIndex = oldType === "slider" ? Math.round(current) : Math.round(current) - 1;
         labelIndex = Math.max(0, Math.min(entry.labels.length - 1, labelIndex));
+        // Capture keyframes before the old control is removed so they can be
+        // recreated on the replacement with values mapped to the new type.
+        var savedKeys = [];
+        try {
+            var oldKeyCount = oldProp.numKeys || 0;
+            for (var ki = 1; ki <= oldKeyCount; ki++) {
+                var kt = oldProp.keyTime(ki), kv = oldProp.keyValue(ki);
+                if (typeof kv !== "number") continue;
+                var kIndex = oldType === "slider" ? Math.round(kv) : Math.round(kv) - 1;
+                kIndex = Math.max(0, Math.min(entry.labels.length - 1, kIndex));
+                savedKeys.push({ time: kt, value: newType === "slider" ? kIndex : kIndex + 1 });
+            }
+        } catch (ignoreSavedKeys) {}
         var linked = toolkitSwitchProperties(comp, controller.name, switchName),
             range = sliderRange(entry),
             tempName = "__SWITCHYITCHY_CONVERT__" + String(new Date().getTime()),
@@ -919,7 +932,21 @@ var SI_HOST = (function () {
             newFx = findEffect(controller, switchName);
             if (!newFx) throw new Error("The converted Switch control could not be verified.");
             var wanted = newType === "slider" ? labelIndex : labelIndex + 1;
-            try { newFx.property(1).setValue(wanted); } catch (ignoreSetValue) {}
+            if (savedKeys.length) {
+                var newProp = newFx.property(1),
+                    keyInterp = newType === "slider" ? KeyframeInterpolationType.LINEAR : KeyframeInterpolationType.HOLD;
+                for (var ks = 0; ks < savedKeys.length; ks++) {
+                    try { newProp.setValueAtTime(savedKeys[ks].time, savedKeys[ks].value); } catch (ignoreSetKey) {}
+                }
+                for (var kf = 0; kf < savedKeys.length; kf++) {
+                    try {
+                        var nearest = newProp.nearestKey(savedKeys[kf].time);
+                        if (nearest) newProp.setInterpolationTypeAtKey(nearest.index, keyInterp, keyInterp);
+                    } catch (ignoreKeyInterp) {}
+                }
+            } else {
+                try { newFx.property(1).setValue(wanted); } catch (ignoreSetValue) {}
+            }
             entry.type = newType;
             entry.effectIndex = newFx.propertyIndex;
             writeRegistry(controller, reg);
@@ -1955,8 +1982,8 @@ var SI_HOST = (function () {
             ownership = controllerOwnership(ctl), isUserOwned = ownership === "USER";
         if (!p.force) {
             var message = isUserOwned
-                ? 'Remove “' + controlName + '” from SwitchyItchy?\n\nSwitchyItchy Switches and Colors will be removed.\nYour layer and its other contents will be preserved.'
-                : 'Remove “' + controlName + '”?\n\nAll SwitchyItchy Switches and Colors will be removed.\nThe Master Control layer will also be deleted.';
+                ? "Switches and Colors will be removed; the layer itself stays."
+                : "All controls and the Master Control layer will be deleted.";
             return SI_confirm(message, isUserOwned ? "Remove from SwitchyItchy" : "Remove Master Control");
         }
         app.beginUndoGroup(isUserOwned ? "Remove Layer from SwitchyItchy" : "Remove SwitchyItchy Master Control");
@@ -2307,7 +2334,7 @@ var SI_HOST = (function () {
         if (!comp || !ctl || !p.name) throw new Error("Choose a Switch first.");
         var reg = readRegistry(ctl), ix = regIndex(reg, p.name);
         if (ix < 0) throw new Error("SwitchyItchy could not find that Switch.");
-        if (!p.force) return SI_confirm('Remove “' + p.name + '”?\n\nArtwork linked to this Switch will no longer be controlled by it.', "Remove Switch");
+        if (!p.force) return SI_confirm("Linked artwork will no longer be controlled by this Switch.", "Remove Switch");
         var linked = toolkitSwitchProperties(comp, ctl.name, p.name), fx = findEffect(ctl, p.name);
         if (!fx) throw new Error("SwitchyItchy could not find that Switch control.");
         var fxIndex = fx.propertyIndex, fxMatch = fx.matchName;
@@ -2387,9 +2414,7 @@ var SI_HOST = (function () {
         if (current === type) return SI_ok({ message: "" });
         if (!p.force) {
             return SI_confirm(
-                'Convert “' + p.name + '” from ' + (current === "slider" ? "Slider" : "Dropdown") +
-                " to " + (type === "slider" ? "Slider" : "Dropdown") +
-                "?\n\nItem names and artwork links will be preserved. If this control was pushed to Essential Graphics, push it again after conversion.",
+                "Items, artwork links and keyframes are kept. If published, push it again.",
                 "Convert"
             );
         }
@@ -2440,7 +2465,7 @@ var SI_HOST = (function () {
         if (entry.labels.length <= 1) throw new Error("A Switch must contain at least one Item.");
         var itemName = entry.labels[labelIndex];
         if (!p.force) {
-            return SI_confirm('Remove “' + itemName + '”?\n\nThe Item indexing in this Switch will change.', "Remove Item");
+            return SI_confirm("Item numbering in this Switch will change.", "Remove Item");
         }
         var type = entry.type || "dropdown",
             removedValue = stateWantedValue(entry, labelIndex),
@@ -3149,7 +3174,7 @@ var SI_HOST = (function () {
         var reg = readColourRegistry(ctl), ix = colourRegistryIndex(reg, p.name);
         if (ix < 0) throw new Error("SwitchyItchy could not find that Color.");
         if (!p.force) {
-            return SI_confirm('Remove “' + p.name + '”?\n\nProperties linked to this Color will no longer be controlled by it.', "Remove Color");
+            return SI_confirm("Linked properties will no longer follow this Color.", "Remove Color");
         }
         var linked = controllerLinkedColourProperties(comp, ctl.name, p.name), fx = findEffect(ctl, p.name);
         if (!fx) throw new Error("SwitchyItchy could not find that Color control.");
@@ -3208,7 +3233,7 @@ var SI_HOST = (function () {
         if (!findEffect(ctl, p.destination)) throw new Error("The destination Color could not be found.");
         if (!findEffect(ctl, p.source)) throw new Error("The source Color could not be found.");
         if (!p.force) {
-            return SI_confirm('Combine “' + p.source + '” into “' + p.destination + '”?\n\n“' + p.destination + '” will keep its current color value.', "Combine Colors");
+            return SI_confirm("“" + p.destination + "” keeps its current color value.", "Combine Colors");
         }
         app.beginUndoGroup("Combine SwitchyItchy Colors");
         try {
