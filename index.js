@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.3.0";
-    var BUILD_ID = "3.3.0_cep_9";
+    var VERSION = "3.3.1";
+    var BUILD_ID = "3.3.1_cep_10";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -873,6 +873,7 @@
             '<button type="button" class="' + (type === "dropdown" ? "active dropdown" : "") + '" data-action="switch-type" data-type="dropdown" data-name="' + escAttr(sw.name) + '">Drop-down</button>' +
             '<button type="button" class="' + (type === "slider" ? "active slider" : "") + '" data-action="switch-type" data-type="slider" data-name="' + escAttr(sw.name) + '">Slider</button>' +
             "</div>" +
+            '<button class="btn small" type="button" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "Add item</button>" +
             '<div class="switch-view-tools">' +
             '<button class="icon-btn live-key-btn' + (App.liveKey ? " active" : "") + '" type="button" data-action="toggle-live-key" aria-pressed="' + (App.liveKey ? "true" : "false") + '" aria-label="Live key" data-tip="' + escAttr(App.liveKey ? "Live key on: click tiles to key" : "Live key off: " + keyModLabel() + "+click tiles to key") + '">' + icon("keyframe") + "</button>" +
             '<button class="icon-btn thumb-render-btn' + (needsRender ? " needs-render" : "") + '" type="button" data-action="thumb-render" data-name="' + escAttr(sw.name) + '" aria-label="Render thumbnails" data-tip="' + (needsRender ? "Render thumbnails" : "Refresh thumbnails") + '">' + icon("image") + "</button>" +
@@ -1684,10 +1685,10 @@
             }
         });
     }
-    function pasteSelectionReady(sel) { return colorPropsFromSel(sel).length > 0; }
+    function pasteSelectionReady(sel) { return linkSelectionReady(sel); }
     function pasteColorBody() {
         return '<div class="modal-fields">' +
-            selectionColorsBox(App.addContext.selection, "properties", "Selection") +
+            selectionColorsBox(App.addContext.selection, "both", "Selection") +
             '<div class="modal-hint">Sets the value once — no link.</div>' +
             '<div class="field-error" id="pasteError" hidden></div>' +
             "</div>";
@@ -1702,7 +1703,7 @@
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn primary" data-mact="submit"' + (ready ? "" : " disabled") + '>Paste Color</button>',
             actions: {
-                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "properties", "Selection"); }, function (s) { setModalSubmitEnabled(pasteSelectionReady(s)); }),
+                "refresh-selection": makeSelectionRefresh(function (s) { return selectionColorsBox(s, "both", "Selection"); }, function (s) { setModalSubmitEnabled(pasteSelectionReady(s)); }),
                 submit: async function () {
                     setModalBusy(true);
                     var res = await perform("spillColor", { name: App.addContext.name }, { quiet: true });

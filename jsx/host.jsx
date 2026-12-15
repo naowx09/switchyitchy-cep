@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.3.0 - CEP host
+ * SWITCHYITCHY 3.3.1 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.3.0";
+    var VERSION = "3.3.1";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.3.0_cep_9";
+    var BUILD_ID = "3.3.1_cep_10";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -2234,7 +2234,7 @@ var SI_HOST = (function () {
         var found = getSwitchEntry(ctl, switchName), entry = found.entry, reg = found.reg;
         var type = entry.type || "dropdown";
         var layers = layersFromIds(comp, p.layerIds, ctl);
-        if (!layers.length) {
+        if (!p.forceEmpty && !layers.length) {
             var selectedNow = comp.selectedLayers || [];
             for (var sn = 0; sn < selectedNow.length; sn++) if (selectedNow[sn] !== ctl) layers.push(selectedNow[sn]);
         }
@@ -2473,10 +2473,22 @@ var SI_HOST = (function () {
             oldCurrent = null,
             fx = findEffect(ctl, p.name);
         if (!fx) throw new Error("SwitchyItchy could not find that Switch control.");
-        try { oldCurrent = fx.property(1).value; } catch (ignore) {}
+        var oldProp = fx.property(1), savedKeys = [];
+        try { oldCurrent = oldProp.value; } catch (ignore) {}
+        try {
+            var oldKeyCount = oldProp.numKeys || 0;
+            for (var ki = 1; ki <= oldKeyCount; ki++) {
+                var kv = oldProp.keyValue(ki);
+                if (typeof kv !== "number") continue;
+                var inType = KeyframeInterpolationType.LINEAR, outType = KeyframeInterpolationType.LINEAR;
+                try { inType = oldProp.keyInInterpolationType(ki); outType = oldProp.keyOutInterpolationType(ki); } catch (ignoreKeyInterp) {}
+                savedKeys.push({ time: oldProp.keyTime(ki), value: kv, inType: inType, outType: outType });
+            }
+        } catch (ignoreSavedKeys) {}
         app.beginUndoGroup("Remove SwitchyItchy Item");
         try {
             entry.labels.splice(labelIndex, 1);
+            var newCount = entry.labels.length;
             var range = sliderRange(entry), minimum = range.minimum, maximum = range.maximum;
             for (var i = 0; i < linked.length; i++) {
                 var prop = linked[i], x = prop.expression || "", m = x.match(/choice == (\d+)/);
@@ -2491,23 +2503,41 @@ var SI_HOST = (function () {
                     prop.expression = controlExpression(ctl.name, p.name, oldValue, type, minimum, maximum);
                 }
             }
-            if (type === "dropdown") {
-                fx = setDropdown(ctl, p.name, entry.labels.slice(0));
-                var menu = fx.property(1), newMenuValue = oldCurrent;
+            fx = type === "dropdown" ? setDropdown(ctl, p.name, entry.labels.slice(0)) : findEffect(ctl, p.name);
+            var targetProp = fx.property(1);
+            if (savedKeys.length) {
+                try { while (targetProp.numKeys > 0) targetProp.removeKey(targetProp.numKeys); } catch (ignoreClearKeys) {}
+                for (var ks = 0; ks < savedKeys.length; ks++) {
+                    var saved = savedKeys[ks];
+                    var oldIndex = type === "slider" ? Math.round(saved.value) : Math.round(saved.value) - 1;
+                    var newIndex;
+                    if (oldIndex === labelIndex) newIndex = Math.min(labelIndex, newCount - 1);
+                    else if (oldIndex > labelIndex) newIndex = oldIndex - 1;
+                    else newIndex = oldIndex;
+                    newIndex = Math.max(0, Math.min(newCount - 1, newIndex));
+                    try { targetProp.setValueAtTime(saved.time, type === "slider" ? newIndex : newIndex + 1); } catch (ignoreSetKey) {}
+                }
+                for (var kt = 0; kt < savedKeys.length; kt++) {
+                    try {
+                        var nearest = targetProp.nearestKey(savedKeys[kt].time);
+                        if (nearest) targetProp.setInterpolationTypeAtKey(nearest.index, savedKeys[kt].inType, savedKeys[kt].outType);
+                    } catch (ignoreKeyInterp2) {}
+                }
+            } else if (type === "dropdown") {
+                var newMenuValue = oldCurrent;
                 if (oldCurrent !== null) {
-                    if (oldCurrent === removedValue) newMenuValue = Math.max(1, Math.min(entry.labels.length, removedValue));
+                    if (oldCurrent === removedValue) newMenuValue = Math.max(1, Math.min(newCount, removedValue));
                     else if (oldCurrent > removedValue) newMenuValue = oldCurrent - 1;
                 }
-                try { if (newMenuValue !== null) menu.setValue(newMenuValue); } catch (ignoreMenu) {}
+                try { if (newMenuValue !== null) targetProp.setValue(newMenuValue); } catch (ignoreMenu) {}
             } else {
-                fx = findEffect(ctl, p.name);
-                var slider = fx.property(1), newSliderValue = oldCurrent;
+                var newSliderValue = oldCurrent;
                 if (oldCurrent !== null) {
                     if (oldCurrent === removedValue) newSliderValue = Math.max(minimum, Math.min(maximum, removedValue));
                     else if (oldCurrent > removedValue) newSliderValue = oldCurrent - 1;
                     newSliderValue = Math.max(minimum, Math.min(maximum, newSliderValue));
                 }
-                if (newSliderValue !== null) slider.setValue(newSliderValue);
+                try { if (newSliderValue !== null) targetProp.setValue(newSliderValue); } catch (ignoreSlider) {}
             }
             writeRegistry(ctl, reg);
         } catch (err) {
@@ -3250,10 +3280,10 @@ var SI_HOST = (function () {
         var fx = findEffect(ctl, p.name);
         if (!fx) throw new Error("The selected master color could not be found.");
         var master = fx.property(1).value,
-            captured = captureSelectedColourTargets(comp);
-        if (!captured.length) throw new Error("Select Color properties or groups containing Color properties.");
+            captured = selectedColorTargets(comp);
+        if (!captured.length) throw new Error("Select color properties or Shape Layers in the Timeline.");
         var applied = 0, skipped = 0;
-        app.beginUndoGroup("Spill Color");
+        app.beginUndoGroup("Paste Color");
         try {
             for (var i = 0; i < captured.length; i++) {
                 if (isExpressioned(captured[i])) { skipped++; continue; }
@@ -3264,7 +3294,7 @@ var SI_HOST = (function () {
         }
         if (!applied) throw new Error("No selected color properties could receive the color. They may already have expressions.");
         return SI_ok({
-            message: "Spilled color to " + applied + " propert" + (applied === 1 ? "y" : "ies") +
+            message: "Pasted color to " + applied + " propert" + (applied === 1 ? "y" : "ies") +
                 (skipped ? " • Skipped " + skipped : "") + "."
         });
     }

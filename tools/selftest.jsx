@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.3.0 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.3.1 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.3.0", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.3.1", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
@@ -326,6 +326,20 @@
         check("linked fill follows master", sameColor(fillVal(A.color), [0.1, 0.5, 0.9]), fillVal(A.color));
         check("alpha preserved", near(fillVal(A.color)[3], 1, 0.01), fillVal(A.color)[3]);
 
+        section("Paste Color to Shape Layer");
+        for (var sl = 1; sl <= comp.numLayers; sl++) {
+            try { comp.layer(sl).selected = false; } catch (ignoreSel) {}
+            try {
+                var slp = comp.layer(sl).selectedProperties || [];
+                for (var sj = 0; sj < slp.length; sj++) slp[sj].selected = false;
+            } catch (ignoreSP) {}
+        }
+        B.layer.selected = true;
+        r = call("spillColor", { name: "Skin" });
+        check("pasteColor accepts selected Shape Layer", r.ok === true, r.error);
+        check("shape layer fill receives master color", sameColor(fillVal(B.color), [0.1, 0.5, 0.9]), fillVal(B.color));
+        try { B.layer.selected = false; } catch (ignoreBSel) {}
+
         section("Combine Colors");
         r = call("createColor", { name: "Accent", mode: "layers", shapeLayerIds: [B.layer.id] });
         check("second color created", r.ok === true && !!ctl.effect("Accent"), r.error);
@@ -445,6 +459,26 @@
         r = call("removeSwitch", { name: "Turn", force: true });
         check("slider switch removed", r.ok === true, r.error);
 
+        section("Keyed item removal");
+        r = call("createSwitch", { name: "KeyedRemove", type: "slider", layerIds: [B.layer.id, C.layer.id, D.layer.id] });
+        check("keyed remove switch created", r.ok === true, r.error);
+        var kr = ctl.effect("KeyedRemove");
+        if (kr) {
+            kr.property(1).setValueAtTime(0, 0);
+            kr.property(1).setValueAtTime(1, 2);
+            kr.property(1).setValueAtTime(2, 1);
+        }
+        r = call("removeItem", { name: "KeyedRemove", index: 0, force: true });
+        check("keyed removeItem ok", r.ok === true, r.error);
+        var kr2 = ctl.effect("KeyedRemove");
+        check("keyed remove preserves keys", !!kr2 && kr2.property(1).numKeys === 3, kr2 ? kr2.property(1).numKeys : "no effect");
+        check("keyed remove remaps key values", (function () {
+            var p = kr2 ? kr2.property(1) : null;
+            return !!p && near(p.keyValue(1), 0) && near(p.keyValue(2), 1) && near(p.keyValue(3), 0);
+        })());
+        r = call("removeSwitch", { name: "KeyedRemove", force: true });
+        check("keyed remove switch cleaned", r.ok === true, r.error);
+
         section("Empty Switch (3.0 extension)");
         r = call("createSwitch", { name: "Empty", type: "dropdown", empty: true, none: true });
         check("empty switch created", r.ok === true, r.error);
@@ -456,8 +490,18 @@
         })(), String(ctl.comment).substring(0, 90));
         r = call("renameItem", { name: "Empty", index: 1, label: "Item Two" });
         check("empty switch item rename ok", r.ok === true, r.error);
+        for (var es = 1; es <= comp.numLayers; es++) { try { comp.layer(es).selected = false; } catch (eSel) {} }
+        D.layer.selected = true;
         r = call("addItems", { name: "Empty", forceEmpty: true, insertAt: 2 });
         check("empty item added to empty switch", r.ok === true, r.error);
+        check("forced empty item ignores selected artwork", (function () {
+            var sw = r.state && r.state.switches ? r.state.switches : [];
+            for (var i = 0; i < sw.length; i++) if (sw[i].name === "Empty") {
+                for (var j = 0; j < sw[i].items.length; j++) if (sw[i].items[j].label === "New Item") return sw[i].items[j].linked.length === 0;
+            }
+            return false;
+        })());
+        try { D.layer.selected = false; } catch (eD) {}
         check("empty item appended", registry(ctl)[0].labels.join("|") === "None|Item Two|New Item", registry(ctl)[0].labels.join("|"));
         r = call("moveItem", { name: "Empty", from: 2, to: 1 });
         check("empty item reorder ok", r.ok === true, r.error);

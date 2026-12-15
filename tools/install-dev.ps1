@@ -1,4 +1,4 @@
-# SwitchyItchy 3.3.0 - Windows development install
+# SwitchyItchy 3.3.1 - Windows development install
 # Usage:  .\tools\install-dev.ps1
 # Copies the built ZXP into the CEP extensions folder, enables PlayerDebugMode
 # and writes a .debug file for Chrome DevTools on 127.0.0.1:13900.
