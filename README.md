@@ -1,14 +1,22 @@
-# SwitchyItchy 3.4.3 (CEP)
+# SwitchyItchy 3.4.4 (CEP)
 
-SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.4.3
+SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.4.4
 continues the CEP (Common Extensibility Platform) rewrite of the ScriptUI panel
 `SwitchyItchy 2.9.1.jsx`, with the same Switch, Color, controller, registry,
 expression and Essential Graphics contracts.
 
 - **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 11)
 - **Bundle:** `com.switchyitchy.cep`
-- **Built package:** `dist/SwitchyItchy-3.4.3.zxp`
+- **Built package:** `dist/SwitchyItchy-3.4.4.zxp`
 - **Compatibility marker:** metadata and expressions remain compatible with 2.9.1
+
+## Fixes in 3.4.4
+
+- Essential state thumbnails now isolate the loaded switch in multi-switch
+  precomps. The renderer matches the Essential Property to its own controller
+  effect (instead of assuming the first controller in the precomp) and drives
+  keyed layer overrides in lockstep with the duplicated source, so other
+  switches' artwork no longer appears in the previews.
 
 ## Fixes in 3.4.3
 
@@ -95,10 +103,10 @@ expression and Essential Graphics contracts.
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.3.zxp`, or:
+2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.4.zxp`, or:
 
    ```sh
-   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.3.zxp"
+   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.4.zxp"
    ```
 
 3. In After Effects, open **Window → Extensions → SwitchyItchy**.
@@ -128,9 +136,9 @@ it is absent).
 The script performs syntax checks, manifest validation, host/manifest version
 matching, staging, signing and signature verification. Output:
 
-- `dist/SwitchyItchy-3.4.3.zxp`
-- `dist/SwitchyItchy-3.4.3.sha256`
-- `dist/verify-3.4.3.txt`
+- `dist/SwitchyItchy-3.4.4.zxp`
+- `dist/SwitchyItchy-3.4.4.sha256`
+- `dist/verify-3.4.4.txt`
 - `dist/staging/SwitchyItchy/` (unsigned staged files)
 
 Certificate password is read from `certificate/p12-password.txt`, or from the

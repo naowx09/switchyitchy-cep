@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.3";
-    var BUILD_ID = "3.4.3_cep_14";
+    var VERSION = "3.4.4";
+    var BUILD_ID = "3.4.4_cep_15";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -2209,6 +2209,8 @@
             propertyIndex: ctrl.propertyIndex,
             type: ctrl.type,
             effectName: ctrl.effectName,
+            effectMatchName: ctrl.effectMatchName,
+            controllerName: ctrl.controllerName,
             count: ctrl.labels.length,
             values: ctrl.values
         }, { quiet: true, silent: true });

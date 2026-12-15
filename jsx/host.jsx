@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.3 - CEP host
+ * SWITCHYITCHY 3.4.4 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.3";
+    var VERSION = "3.4.4";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.3_cep_14";
+    var BUILD_ID = "3.4.4_cep_15";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -1516,6 +1516,13 @@ var SI_HOST = (function () {
                     if (diff < bestDiff) { bestDiff = diff; currentIndex = ci; }
                 }
             }
+            var controllerName = "", effectMatchName = "";
+            try {
+                effectMatchName = sourceEffect ? String(sourceEffect.matchName || "") : "";
+                var effectParade = sourceEffect ? sourceEffect.parentProperty : null;
+                var ownerLayer = effectParade ? effectParade.parentProperty : null;
+                if (ownerLayer && ownerLayer.name) controllerName = String(ownerLayer.name);
+            } catch (ignoreOwner) {}
             out.push({
                 name: String(prop.name || effectName || ("Control " + i)),
                 propertyIndex: i,
@@ -1524,7 +1531,9 @@ var SI_HOST = (function () {
                 values: values,
                 currentIndex: currentIndex,
                 currentValue: typeof current === "number" ? current : null,
-                effectName: effectName
+                effectName: effectName,
+                effectMatchName: effectMatchName,
+                controllerName: controllerName
             });
         }
         return out;
@@ -1633,11 +1642,29 @@ var SI_HOST = (function () {
                 if (precompSource && precompSource instanceof CompItem) {
                     srcDup = precompSource.duplicate();
                     srcDup.name = "__SI_ESS_SOURCE__";
-                    var srcCtl = controllerLayers(srcDup)[0];
-                    if (srcCtl && p.effectName) {
-                        srcFx = findEffect(srcCtl, p.effectName);
-                        linkedLayers = srcFx ? layersLinkedToSwitch(srcDup, srcCtl.name, p.effectName) : [];
-                        if (srcFx && linkedLayers.length) {
+                    var srcCtl = null, ctlList = controllerLayers(srcDup), ci;
+                    // The precomp may hold several SwitchyItchy controllers; match
+                    // the one that owns this Essential Property's effect.
+                    for (ci = 0; ci < ctlList.length && !srcFx; ci++) {
+                        var candidateCtl = ctlList[ci];
+                        if (p.controllerName && String(candidateCtl.name) !== String(p.controllerName)) continue;
+                        if (!p.effectName) continue;
+                        var candidateFx = findEffect(candidateCtl, p.effectName);
+                        if (!candidateFx) continue;
+                        if (p.effectMatchName && String(candidateFx.matchName) !== String(p.effectMatchName)) continue;
+                        srcCtl = candidateCtl;
+                        srcFx = candidateFx;
+                    }
+                    if (!srcFx && p.controllerName && p.effectName) {
+                        var namedCtl = findController(srcDup, p.controllerName);
+                        if (namedCtl) {
+                            var namedFx = findEffect(namedCtl, p.effectName);
+                            if (namedFx) { srcCtl = namedCtl; srcFx = namedFx; }
+                        }
+                    }
+                    if (srcCtl && srcFx) {
+                        linkedLayers = layersLinkedToSwitch(srcDup, srcCtl.name, p.effectName);
+                        if (linkedLayers.length) {
                             dupLayer.replaceSource(srcDup, true);
                             setSoloOnly(srcDup, linkedLayers);
                             switched = true;
@@ -1648,15 +1675,22 @@ var SI_HOST = (function () {
                 switched = false;
                 srcFx = null;
             }
-            if (!switched) {
-                var dupGroup = null;
-                try { dupGroup = dupLayer.property("ADBE Layer Overrides"); } catch (ignoreDupGroup) { dupGroup = null; }
-                if (!dupGroup) throw new Error("The thumbnail composition lost its Essential Properties.");
+            var dupGroup = null;
+            try { dupGroup = dupLayer.property("ADBE Layer Overrides"); } catch (ignoreDupGroup) { dupGroup = null; }
+            if (dupGroup) {
                 try { dupProp = dupGroup.property(propertyIndex); } catch (ignoreDupProp) { dupProp = null; }
+            }
+            if (!switched) {
+                if (!dupGroup) throw new Error("The thumbnail composition lost its Essential Properties.");
                 if (!dupProp) throw new Error("The Essential Property could not be found in the thumbnail composition.");
+            } else if (dupProp) {
+                // A keyed layer override takes precedence over the duplicated
+                // source effect, so clear its keys and drive it in lockstep.
+                try { while (dupProp.numKeys > 0) dupProp.removeKey(dupProp.numKeys); } catch (ignoreOverrideKeys) {}
             }
             for (var i = 0; i < count; i++) {
                 var value = values ? values[i] : (type === "slider" ? i : i + 1);
+                if (switched && dupProp) { try { dupProp.setValue(value); } catch (ignoreOverrideValue) {} }
                 var targetProp = switched ? srcFx.property(1) : dupProp;
                 try { while (targetProp.numKeys > 0) targetProp.removeKey(targetProp.numKeys); } catch (ignoreKeys) {}
                 try { targetProp.setValue(value); } catch (ignoreValue) { try { targetProp.setValueAtTime(0, value); } catch (ignoreValue2) {} }
