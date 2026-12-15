@@ -31,7 +31,7 @@ defaults write com.adobe.CSXS.12 PlayerDebugMode 1
 On macOS, if double-clicking does not install the package, use Adobe's Unified Plugin Installer Agent:
 
 ```sh
-"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "/path/to/SwitchyItchy-3.4.10.zxp"
+"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "/path/to/SwitchyItchy-3.4.11.zxp"
 ```
 
 The same package works on both Windows and macOS.

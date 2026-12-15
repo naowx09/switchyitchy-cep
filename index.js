@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.10";
-    var BUILD_ID = "3.4.10_cep_21";
+    var VERSION = "3.4.11";
+    var BUILD_ID = "3.4.11_cep_22";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -857,7 +857,7 @@
             html += '<div class="thumb-list-art-empty">No artwork layers linked yet.</div>';
         } else {
             for (var i = 0; i < linked.length; i++) {
-                html += '<div class="thumb-list-art-row">' + icon("layers") +
+                html += '<div class="thumb-list-art-row" data-name="' + escAttr(sw.name) + '" data-layer="' + escAttr(linked[i].layerId) + '" data-art-name="' + escAttr(linked[i].name) + '">' + icon("layers") +
                     '<button class="thumb-list-art-name" type="button" data-action="artwork-select" data-name="' + escAttr(sw.name) + '" data-layer-id="' + escAttr(linked[i].layerId) + '" data-tip="Select in Timeline">' + esc(linked[i].name) + "</button>" +
                     '<button class="thumb-list-art-unlink" type="button" data-action="unlink-artwork" data-name="' + escAttr(sw.name) + '" data-index="' + index + '" data-layer="' + escAttr(linked[i].layerId) + '" aria-label="Unlink layer" data-tip="Unlink from this Item">' + icon("unlink") + "</button>" +
                     "</div>";
@@ -865,13 +865,19 @@
         }
         return html + "</div>";
     }
+    function artDropOverlayHtml(num, label) {
+        return '<div class="art-drop-overlay" aria-hidden="true">' +
+            '<span class="art-drop-chip yes">' + icon("corner-down-right") + "<span>Drop here → " + num + " · " + esc(label) + "</span></span>" +
+            '<span class="art-drop-chip no">' + icon("check") + "<span>Already in this item</span></span>" +
+            "</div>";
+    }
     function renderSwitchList(sw) {
         var html = '<div class="thumb-list">';
         for (var i = 0; i < sw.items.length; i++) {
             var item = sw.items[i], key = sw.name + "\u0000" + i, expanded = !!App.expanded[key];
             var thumb = thumbEntry(sw, item), linked = item.linked || [], num = (i + 1 < 10 ? "0" : "") + (i + 1);
             var flipLabel = expanded ? "Hide artwork" : "Show artwork";
-            html += '<div class="thumb-list-item' + (expanded ? " expanded" : "") + '">' +
+            html += '<div class="thumb-list-item' + (expanded ? " expanded" : "") + '" data-name="' + escAttr(sw.name) + '" data-item-index="' + i + '" data-switch="' + escAttr(sw.name) + '">' +
                 '<div class="thumb-list-row" data-action="thumb-key" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" tabindex="0" role="button" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(item.label) + ' at the playhead">' +
                 '<span class="list-num">' + num + "</span>" +
                 '<span class="list-thumb">' + (thumb ? thumbSvg(thumb, "list-thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") + "</span>" +
@@ -882,6 +888,7 @@
                 '<button class="card-btn danger" type="button" data-action="item-remove" data-name="' + escAttr(sw.name) + '" data-index="' + i + '" aria-label="Remove item" data-tip="Remove item">' + icon("trash") + "</button>" +
                 "</span></div>" +
                 (expanded ? renderListArtworkRows(sw, item, i) : "") +
+                artDropOverlayHtml(num, item.label) +
                 "</div>";
         }
         html += '<button class="thumb-list-add" type="button" data-action="add-items" data-name="' + escAttr(sw.name) + '" data-index="' + sw.items.length + '">' + icon("plus") + "<span>Add item</span></button>";
@@ -2779,7 +2786,7 @@
     function placeDropPlaceholder() {
         if (!drag || !drag.placeholder) return;
         var container = drag.card.parentNode;
-        var selector = drag.kind === "control" ? ".control-card" : ".switch-card";
+        var selector = drag.kind === "control" ? ".control-card" : (drag.card.classList.contains("thumb-list-item") ? ".thumb-list-item" : ".switch-card");
         var all = container.querySelectorAll(selector), cards = [], i;
         for (i = 0; i < all.length; i++) if (all[i] !== drag.card) cards.push(all[i]);
         var k = 0;
@@ -2787,6 +2794,12 @@
             while (k < cards.length) {
                 var r = cards[k].getBoundingClientRect();
                 if (drag.lastY > r.top + r.height / 2) { k++; continue; }
+                break;
+            }
+        } else if (drag.card.classList.contains("thumb-list-item")) {
+            while (k < cards.length) {
+                var lr = cards[k].getBoundingClientRect();
+                if (drag.lastY > lr.top + lr.height / 2) { k++; continue; }
                 break;
             }
         } else {
@@ -2800,7 +2813,7 @@
             }
         }
         drag.dropIndex = k;
-        var ref = cards[k] || container.querySelector(".add-item-slot");
+        var ref = cards[k] || container.querySelector(".add-item-slot, .thumb-list-add");
         if (ref) {
             if (drag.placeholder.nextSibling !== ref || drag.placeholder.parentNode !== container) container.insertBefore(drag.placeholder, ref);
         } else if (drag.placeholder.parentNode !== container) {
@@ -2812,7 +2825,7 @@
     function buildCardDragGhost(card) {
         var name = card.getAttribute("data-name") || "";
         var index = parseInt(card.getAttribute("data-item-index"), 10);
-        var titleEl = card.querySelector(".card-title");
+        var titleEl = card.querySelector(".card-title, .list-title");
         var label = titleEl ? titleEl.textContent : "";
         var num = (index + 1 < 10 ? "0" : "") + (index + 1);
         var sw = findSwitch(name);
@@ -2827,7 +2840,7 @@
     }
     function beginDragGhost() {
         if (!drag) return;
-        var card = drag.handle.closest(drag.kind === "control" ? ".control-card" : ".switch-card");
+        var card = drag.handle.closest(drag.kind === "control" ? ".control-card" : ".switch-card, .thumb-list-item");
         if (!card) return;
         var rect = card.getBoundingClientRect();
         drag.card = card;
@@ -2850,6 +2863,10 @@
         drag.ghost = ghost;
         var placeholder = document.createElement("div");
         placeholder.className = "drag-placeholder";
+        if (card.classList.contains("thumb-list-item")) {
+            placeholder.classList.add("list-placeholder");
+            placeholder.style.height = rect.height + "px";
+        }
         placeholder.textContent = "Drop here";
         drag.placeholder = placeholder;
         drag.dropIndex = drag.index;
@@ -2864,7 +2881,7 @@
     function clearArtworkDrag() {
         if (artworkDrag && artworkDrag.ghost && artworkDrag.ghost.parentNode) artworkDrag.ghost.parentNode.removeChild(artworkDrag.ghost);
         if (artworkDrag && artworkDrag.row) artworkDrag.row.classList.remove("art-row-dragging");
-        $$("#switchBoard .switch-card").forEach(function (c) {
+        $$("#switchBoard .switch-card, #switchBoard .thumb-list-item, .thumb-list .thumb-list-item").forEach(function (c) {
             c.classList.remove("art-drop-target", "art-drop-same", "art-drop-eligible");
         });
         document.body.classList.remove("is-artwork-dragging");
@@ -2872,15 +2889,15 @@
     }
     function artworkDropInfo(x, y, d) {
         var el = document.elementFromPoint(x, y);
-        var card = el && el.closest ? el.closest(".switch-card") : null;
+        var card = el && el.closest ? el.closest(".switch-card, .thumb-list-item") : null;
         if (!card || card.getAttribute("data-switch") !== d.name) return null;
         return { card: card, same: parseInt(card.getAttribute("data-item-index"), 10) === d.from };
     }
     function beginArtworkDrag(e) {
         if (App.liveKey || artworkDrag) return;
-        var row = e.target.closest ? e.target.closest(".art-row") : null;
+        var row = e.target.closest ? e.target.closest(".art-row, .thumb-list-art-row") : null;
         if (!row || e.target.closest('[data-action="unlink-artwork"]')) return;
-        var card = row.closest(".switch-card");
+        var card = row.closest(".switch-card, .thumb-list-item");
         if (!card) return;
         artworkDrag = {
             name: row.getAttribute("data-name") || card.getAttribute("data-switch"),
@@ -2906,7 +2923,7 @@
             document.body.appendChild(ghost);
             artworkDrag.ghost = ghost;
             artworkDrag.row.classList.add("art-row-dragging");
-            $$("#switchBoard .switch-card").forEach(function (c) {
+            $$("#switchBoard .switch-card, #switchBoard .thumb-list-item, .thumb-list .thumb-list-item").forEach(function (c) {
                 if (c !== artworkDrag.sourceCard) c.classList.add("art-drop-eligible");
             });
             document.body.classList.add("is-artwork-dragging");
@@ -2919,8 +2936,8 @@
         var info = artworkDropInfo(e.clientX, e.clientY, artworkDrag);
         var target = info && !info.same ? info.card : null;
         var same = info && info.same ? info.card : null;
-        $$("#switchBoard .switch-card.art-drop-target").forEach(function (c) { if (c !== target) c.classList.remove("art-drop-target"); });
-        $$("#switchBoard .switch-card.art-drop-same").forEach(function (c) { if (c !== same) c.classList.remove("art-drop-same"); });
+        $$("#switchBoard .switch-card.art-drop-target, #switchBoard .thumb-list-item.art-drop-target, .thumb-list .thumb-list-item.art-drop-target").forEach(function (c) { if (c !== target) c.classList.remove("art-drop-target"); });
+        $$("#switchBoard .switch-card.art-drop-same, #switchBoard .thumb-list-item.art-drop-same, .thumb-list .thumb-list-item.art-drop-same").forEach(function (c) { if (c !== same) c.classList.remove("art-drop-same"); });
         if (target) target.classList.add("art-drop-target");
         if (same) same.classList.add("art-drop-same");
         var view = $("#view");
@@ -3036,17 +3053,17 @@
     function bindEvents() {
         function dragCandidateFrom(target) {
             if (!target || !target.closest || App.modal || App.menu || App.search) return null;
-            var card = target.closest(".control-card, .switch-card");
+            var card = target.closest(".control-card, .switch-card, .thumb-list-item");
             if (!card || card.classList.contains("readonly-control")) return null;
             var grip = target.closest("[data-drag-handle]");
             var isControl = card.classList.contains("control-card");
             if (isControl) {
                 if (!grip && target.closest("button, a, input, textarea, select")) return null;
             } else {
-                // Whole-card drag while Live key is off; buttons, the title text
-                // and artwork rows keep their own gestures.
+                // Whole-card drag while Live key is off; buttons, titles,
+                // artwork rows and the nested artwork list keep their gestures.
                 if (App.liveKey) return null;
-                if (target.closest("button, a, input, textarea, select, .art-row")) return null;
+                if (target.closest("button, a, input, textarea, select, .art-row, .thumb-list-art-row, .thumb-list-art")) return null;
             }
             return {
                 handle: isControl ? (grip || card) : card,
