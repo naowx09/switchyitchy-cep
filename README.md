@@ -136,13 +136,16 @@ expression and Essential Graphics contracts.
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.7.zxp`, or:
+2. Download the signed package from the
+   [latest GitHub release](https://github.com/naowx09/switchyitchy-cep/releases/latest)
+   and double-click `SwitchyItchy-3.4.7.zxp`.
+3. In After Effects, open **Window → Extensions → SwitchyItchy**.
+
+For a local build, the package is at `dist/SwitchyItchy-3.4.7.zxp`; on macOS install it with:
 
    ```sh
    "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.7.zxp"
    ```
-
-3. In After Effects, open **Window → Extensions → SwitchyItchy**.
 
 The package is signed with a local self-signed certificate (`CN=SwitchyItchy`), not an
 Adobe-trusted certificate. If After Effects refuses to load it, enable CEP debug mode
