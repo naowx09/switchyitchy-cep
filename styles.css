@@ -146,6 +146,12 @@ input, textarea { user-select: text; }
 .view::-webkit-scrollbar-thumb:hover { background: #4a4d55; }
 .view::-webkit-scrollbar-track { background: transparent; }
 .page { display: flex; flex-direction: column; gap: 12px; }
+.thumb-page { height: 100%; min-height: 0; }
+.thumb-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 1px; padding-bottom: 2px; }
+.thumb-page .thumb-list { display: none; }
+.thumb-page.thumb-mode-list .thumb-grid-view { display: none; }
+.thumb-page.thumb-mode-list .thumb-list { display: flex; }
+.thumb-page .thumb-board-foot { margin-top: 0; padding-top: 8px; border-top: 1px solid var(--line-soft); background: var(--bg); flex: 0 0 auto; }
 
 /* Buttons */
 .btn {
