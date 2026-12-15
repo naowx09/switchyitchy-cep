@@ -1413,6 +1413,26 @@ body.publish-focus .view { padding-top: 14px; }
 .thumb-board .drag-placeholder { height: 236px; min-height: 0; border-radius: 9px; }
 .drag-ghost .switch-card-body-inner { transition: none; }
 .drag-ghost .switch-body-face.front { background: var(--inset); }
+.essential-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 206px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+    cursor: default;
+    transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+}
+.essential-card:hover { border-color: #4a4d54; }
+.essential-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.essential-card .card-title.static { flex: 1 1 auto; max-width: calc(100% - 24px); cursor: default; }
+.essential-card .card-title.static:hover { color: var(--text); }
+.essential-card .switch-card-body { flex: 1 1 auto; min-height: 0; }
+.essential-card .switch-body-face.front { background: var(--inset); }
+.page.live-on .essential-card { cursor: pointer; }
+.essential-card.keyed-flash { animation: keyedFlash .55s ease; }
 .card-drag-ghost {
     position: fixed;
     z-index: 1000;

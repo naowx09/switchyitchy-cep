@@ -8,8 +8,15 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.3.1_cep_10";
+    var BUILD_ID = "3.4.0_cep_11";
     var rev = 1;
+    var essentialMode = null;
+    var essentialFixture = {
+        layerId: 666, layerName: "TestRig", sourceName: "TestRig",
+        controls: [
+            { name: "Master Control 1 • Switch", propertyIndex: 5, type: "dropdown", labels: ["Shape Layer 3", "Shape Layer 2", "Shape Layer 1"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "Switch" }
+        ]
+    };
 
     function clone(v) { return JSON.parse(JSON.stringify(v)); }
     function bump() { rev++; }
@@ -155,7 +162,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.3.1",
+            version: "3.4.0",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
@@ -165,6 +172,7 @@
             switches: clone(state.switches),
             colors: clone(state.colors),
             targets: clone(state.targets),
+            essential: essentialMode ? clone(essentialFixture) : null,
             selection: {
                 visible: true, layerCount: 2, layerNames: ["Arm Left", "Arm Right"],
                 selectedPropertyCount: 2, shapeLayerCount: 1, canAdopt: true, canRepair: true,
@@ -318,7 +326,29 @@
                 return ok({ message: "Removed Item." });
             }
             case "loadController":
-                return ok({ message: "Loaded “" + (state.controller ? state.controller.name : "Master Control") + "”." });
+                essentialMode = true;
+                bump();
+                return ok({ message: "Loaded Essential Properties from “TestRig”." });
+            case "exitEssential":
+                essentialMode = null;
+                bump();
+                return ok({ message: "Exited Essential Properties." });
+            case "keyEssential":
+                return ok({ message: "Keyed “" + (payload.label || "Option") + "” at the playhead." });
+            case "renderEssentialThumbnails": {
+                var essColors = ["#ffffff", "#7aef77", "#7790ef"];
+                var essFiles = [];
+                var essCount = payload.count || 1;
+                for (i = 0; i < essCount; i++) {
+                    var essLabel = String((essentialFixture.controls[0].labels || [])[i] || ("State " + (i + 1)));
+                    var essSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">' +
+                        '<rect width="320" height="180" fill="#1a1b1e"/>' +
+                        '<rect x="110" y="34" width="100" height="92" rx="8" fill="' + essColors[(i + 2) % 3] + '" stroke="#dd4122" stroke-width="8"/>' +
+                        '<text x="160" y="160" fill="#b5bac1" font-family="Arial, sans-serif" font-size="13" text-anchor="middle">' + essLabel + "</text></svg>";
+                    essFiles.push({ index: i, path: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(essSvg), crop: { x: 0, y: 0, w: 1920, h: 1080 } });
+                }
+                return ok({ files: essFiles });
+            }
             case "renameController": {
                 if (!payload.name) return fail("Enter a name.");
                 if (state.controller) state.controller.name = payload.name;

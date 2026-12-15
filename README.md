@@ -1,14 +1,32 @@
-# SwitchyItchy 3.3.1 (CEP)
+# SwitchyItchy 3.4.0 (CEP)
 
-SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.3.1
+SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.4.0
 continues the CEP (Common Extensibility Platform) rewrite of the ScriptUI panel
 `SwitchyItchy 2.9.1.jsx`, with the same Switch, Color, controller, registry,
 expression and Essential Graphics contracts.
 
 - **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 11)
 - **Bundle:** `com.switchyitchy.cep`
-- **Built package:** `dist/SwitchyItchy-3.3.1.zxp`
+- **Built package:** `dist/SwitchyItchy-3.4.0.zxp`
 - **Compatibility marker:** metadata and expressions remain compatible with 2.9.1
+
+## What's new in 3.4.0
+
+- **Essential Graphics precomp hub (read-only).** Select a published precomp
+  layer in a parent composition and click **Load Selected Layer**; its exposed
+  dropdown and slider Essential Properties become switch controls you can key
+  at the playhead.
+- Essential switches use the same Ctrl/Cmd+click and Live key behaviour, with
+  the yellow key flash. Drop-down keys use HOLD; slider keys use LINEAR.
+- State thumbnails are rendered from a duplicate of the parent composition with
+  the precomp layer soloed, then cropped to that layer's placement.
+- Labels come from the source SwitchyItchy rig registry when available, otherwise
+  from the Essential Property's dropdown parameters / slider range.
+- Read-only: renaming, adding/removing items, type conversion, artwork editing,
+  publish and colour editing are locked in Essential mode. Use **Exit Essential**
+  to return to the local Master Control workspace.
+- "No Master Control" splash now offers **Load Selected Layer**, so a parent
+  composition with only an Essential precomp can be used directly.
 
 ## Fixes in 3.3.1
 
@@ -47,10 +65,10 @@ expression and Essential Graphics contracts.
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.3.1.zxp`, or:
+2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.0.zxp`, or:
 
    ```sh
-   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.3.1.zxp"
+   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.0.zxp"
    ```
 
 3. In After Effects, open **Window → Extensions → SwitchyItchy**.
@@ -80,9 +98,9 @@ it is absent).
 The script performs syntax checks, manifest validation, host/manifest version
 matching, staging, signing and signature verification. Output:
 
-- `dist/SwitchyItchy-3.3.1.zxp`
-- `dist/SwitchyItchy-3.3.1.sha256`
-- `dist/verify-3.3.1.txt`
+- `dist/SwitchyItchy-3.4.0.zxp`
+- `dist/SwitchyItchy-3.4.0.sha256`
+- `dist/verify-3.4.0.txt`
 - `dist/staging/SwitchyItchy/` (unsigned staged files)
 
 Certificate password is read from `certificate/p12-password.txt`, or from the

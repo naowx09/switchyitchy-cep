@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.switchyitchy.cep" ExtensionBundleVersion="3.3.1" ExtensionBundleName="SwitchyItchy">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.switchyitchy.cep" ExtensionBundleVersion="3.4.0" ExtensionBundleName="SwitchyItchy">
   <ExtensionList>
-    <Extension Id="com.switchyitchy.cep.panel" Version="3.3.1" />
+    <Extension Id="com.switchyitchy.cep.panel" Version="3.4.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

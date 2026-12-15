@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.3.1 - CEP host
+ * SWITCHYITCHY 3.4.0 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.3.1";
+    var VERSION = "3.4.0";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.3.1_cep_10";
+    var BUILD_ID = "3.4.0_cep_11";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -23,6 +23,8 @@ var SI_HOST = (function () {
 
     var CURRENT_ID = null;
     var LAST_TARGET_ID = null;
+    var ESSENTIAL_COMP_ID = null;
+    var ESSENTIAL_LAYER_ID = null;
 
     /* ============================================================
        JSON (native when available, compact fallback otherwise)
@@ -1401,6 +1403,247 @@ var SI_HOST = (function () {
     }
 
     /* ============================================================
+       Essential Properties hub (read-only precomp controls)
+       ============================================================ */
+
+    function findLayerById(comp, id) {
+        if (!comp || id === null || id === undefined) return null;
+        for (var i = 1; i <= comp.numLayers; i++) {
+            try { if (String(comp.layer(i).id) === String(id)) return comp.layer(i); } catch (ignore) {}
+        }
+        return null;
+    }
+    function essentialSourceEffect(prop) {
+        try {
+            var src = prop.essentialPropertySource;
+            return src && src.parentProperty ? src.parentProperty : null;
+        } catch (e) { return null; }
+    }
+    function essentialParamsFrom(prop) {
+        var params = null;
+        try { if (prop.propertyParameters && prop.propertyParameters.length) params = prop.propertyParameters; } catch (e1) {}
+        if (!params) {
+            try {
+                var src = prop.essentialPropertySource;
+                if (src && src.propertyParameters && src.propertyParameters.length) params = src.propertyParameters;
+            } catch (e2) {}
+        }
+        return params;
+    }
+    function essentialControlsForLayer(comp, layer) {
+        var out = [];
+        if (!layer) return out;
+        var group = null;
+        try { group = layer.property("ADBE Layer Overrides"); } catch (ignoreGroup) { group = null; }
+        if (!group) return out;
+        var sourceComp = null;
+        try { if (layer.source && layer.source instanceof CompItem) sourceComp = layer.source; } catch (ignoreSource) {}
+        var sourceCtl = sourceComp ? controllerLayers(sourceComp)[0] : null;
+        var registry = sourceCtl ? readRegistry(sourceCtl) : [];
+        var total = 0;
+        try { total = group.numProperties; } catch (ignoreCount) { total = 0; }
+        for (var i = 1; i <= total; i++) {
+            var prop = null;
+            try { prop = group.property(i); } catch (ignoreProp) { prop = null; }
+            if (!prop) continue;
+            var isGroup = false;
+            try { isGroup = prop.numProperties !== undefined && prop.numProperties > 0; } catch (ignoreIsGroup) { isGroup = false; }
+            if (isGroup) continue;
+            var sourceEffect = essentialSourceEffect(prop);
+            var effectName = sourceEffect ? String(sourceEffect.name || "") : "";
+            var regEntry = null;
+            for (var r = 0; r < registry.length; r++) {
+                if (registry[r].name === effectName) { regEntry = registry[r]; break; }
+            }
+            var type = null, labels = [];
+            if (regEntry) {
+                type = regEntry.type === "slider" ? "slider" : "dropdown";
+                labels = regEntry.labels.slice(0);
+            } else {
+                var params = essentialParamsFrom(prop);
+                var dropdownFlag = false;
+                try { dropdownFlag = prop.isDropdownEffect === true; } catch (ignoreDropdown) {}
+                if (!dropdownFlag) {
+                    try {
+                        var srcProp = prop.essentialPropertySource;
+                        dropdownFlag = srcProp && srcProp.isDropdownEffect === true;
+                    } catch (ignoreDropdown2) {}
+                }
+                if (dropdownFlag || (params && params.length)) {
+                    type = "dropdown";
+                    if (params) for (var pi = 0; pi < params.length; pi++) labels.push(String(params[pi]));
+                } else {
+                    var effectMatch = "";
+                    try { effectMatch = sourceEffect ? String(sourceEffect.matchName || "") : ""; } catch (ignoreMatch) {}
+                    if (effectMatch === "ADBE Slider Control") {
+                        type = "slider";
+                        var mn = 0, mx = 0;
+                        try { mn = Math.round(prop.minValue); mx = Math.round(prop.maxValue); } catch (ignoreRange) { mn = 0; mx = 0; }
+                        if (mx > mn && mx - mn <= 50) {
+                            for (var sv = mn; sv <= mx; sv++) labels.push(String(sv));
+                        }
+                    }
+                }
+            }
+            if (!type || !labels.length) continue;
+            var values = [];
+            if (type === "dropdown") {
+                for (var dv = 0; dv < labels.length; dv++) values.push(dv + 1);
+            } else {
+                var base = 0;
+                if (!regEntry) { try { base = Math.round(prop.minValue); } catch (ignoreBase) { base = 0; } }
+                for (var lv = 0; lv < labels.length; lv++) values.push(base + lv);
+            }
+            var current = null;
+            try { current = prop.value; } catch (ignoreValue) {}
+            var currentIndex = 0;
+            if (typeof current === "number") {
+                var bestDiff = Infinity;
+                for (var ci = 0; ci < values.length; ci++) {
+                    var diff = Math.abs(values[ci] - current);
+                    if (diff < bestDiff) { bestDiff = diff; currentIndex = ci; }
+                }
+            }
+            out.push({
+                name: String(prop.name || effectName || ("Control " + i)),
+                propertyIndex: i,
+                type: type,
+                labels: labels,
+                values: values,
+                currentIndex: currentIndex,
+                currentValue: typeof current === "number" ? current : null,
+                effectName: effectName
+            });
+        }
+        return out;
+    }
+    function buildEssentialState(comp) {
+        if (!comp || ESSENTIAL_LAYER_ID === null || ESSENTIAL_COMP_ID === null) return null;
+        if (String(ESSENTIAL_COMP_ID) !== String(comp.id)) return null;
+        var layer = findLayerById(comp, ESSENTIAL_LAYER_ID);
+        if (!layer) return null;
+        var controls = essentialControlsForLayer(comp, layer);
+        if (!controls.length) return null;
+        var sourceName = "";
+        try { if (layer.source && layer.source instanceof CompItem) sourceName = layer.source.name; } catch (ignoreSourceName) {}
+        return {
+            layerId: layer.id,
+            layerIndex: layer.index,
+            layerName: layerName(layer),
+            sourceName: sourceName,
+            controls: controls
+        };
+    }
+    function essentialTarget(p) {
+        var comp = activeComp();
+        if (!comp) throw new Error("Open a composition first.");
+        var layerId = (p && p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
+        var layer = findLayerById(comp, layerId);
+        if (!layer) throw new Error("The Essential Properties layer is no longer available.");
+        var group = null;
+        try { group = layer.property("ADBE Layer Overrides"); } catch (ignoreGroup) { group = null; }
+        if (!group) throw new Error("That layer no longer has Essential Properties.");
+        var index = parseInt(p && p.propertyIndex, 10);
+        var prop = null;
+        try { prop = group.property(index); } catch (ignoreProp) { prop = null; }
+        if (!prop) throw new Error("That Essential Property is no longer available.");
+        return { comp: comp, layer: layer, prop: prop };
+    }
+    function actionExitEssential() {
+        ESSENTIAL_COMP_ID = null;
+        ESSENTIAL_LAYER_ID = null;
+        return SI_ok({ message: "Exited Essential Properties." });
+    }
+    function actionKeyEssential(p) {
+        var target = essentialTarget(p);
+        var index = parseInt(p.index, 10);
+        var value = Number(p.value);
+        if (isNaN(value)) value = p.type === "slider" ? index : index + 1;
+        var type = p.type === "slider" ? "slider" : "dropdown";
+        app.beginUndoGroup("Key Essential Switch");
+        try {
+            var prop = target.prop;
+            try { prop.setValueAtTime(target.comp.time, value); } catch (ignoreKey) { prop.setValue(value); }
+            var keyIndex = null;
+            try { keyIndex = prop.nearestKey(target.comp.time).index; } catch (ignoreNearest) {}
+            if (keyIndex !== null && keyIndex !== undefined) {
+                var interp = type === "slider" ? KeyframeInterpolationType.LINEAR : KeyframeInterpolationType.HOLD;
+                try { prop.setInterpolationTypeAtKey(keyIndex, interp, interp); } catch (ignoreInterp) {}
+            }
+        } finally {
+            app.endUndoGroup();
+        }
+        return SI_ok({ message: 'Keyed “' + String(p.label || ("Option " + (index + 1))) + "” at the playhead." });
+    }
+    function actionRenderEssentialThumbnails(p) {
+        var comp = activeComp();
+        if (!comp) throw new Error("Open a composition first.");
+        var layerId = (p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
+        var layer = findLayerById(comp, layerId);
+        if (!layer) throw new Error("The Essential Properties layer is no longer available.");
+        var group = null;
+        try { group = layer.property("ADBE Layer Overrides"); } catch (ignoreGroup) { group = null; }
+        if (!group) throw new Error("That layer no longer has Essential Properties.");
+        var propertyIndex = parseInt(p.propertyIndex, 10);
+        var values = p.values && p.values.length ? p.values : null;
+        var count = values ? values.length : parseInt(p.count, 10);
+        if (!count || count <= 0) throw new Error("That Essential Property has no states.");
+        var type = p.type === "slider" ? "slider" : "dropdown";
+        var folder = thumbFolder(),
+            safe = String(comp.id + "_ESS_" + layerId + "_" + p.name).replace(/[^a-z0-9_-]+/gi, "_"),
+            stamp = String(new Date().getTime()) + "_" + Math.floor(Math.random() * 1000000),
+            files = [], dup = null;
+        app.beginUndoGroup("Essential thumbnails");
+        try {
+            dup = comp.duplicate();
+            dup.name = "__SI_ESS_THUMBS__";
+            var origIndex = layer.index, origName = String(layer.name), origSourceId = null;
+            try { origSourceId = layer.source ? layer.source.id : null; } catch (ignoreSourceId) {}
+            var dupLayer = null;
+            try { dupLayer = dup.layer(origIndex); } catch (ignoreDupLayer) { dupLayer = null; }
+            if (!dupLayer || String(dupLayer.name) !== origName) {
+                dupLayer = null;
+                for (var dl = 1; dl <= dup.numLayers; dl++) {
+                    var cand = dup.layer(dl), sameSource = false;
+                    try { sameSource = origSourceId !== null && cand.source && String(cand.source.id) === String(origSourceId); } catch (ignoreCand) {}
+                    if (String(cand.name) === origName || sameSource) { dupLayer = cand; break; }
+                }
+            }
+            if (!dupLayer) throw new Error("The precomp layer could not be found in the thumbnail composition.");
+            setSoloOnly(dup, [dupLayer]);
+            var dupGroup = null;
+            try { dupGroup = dupLayer.property("ADBE Layer Overrides"); } catch (ignoreDupGroup) { dupGroup = null; }
+            if (!dupGroup) throw new Error("The thumbnail composition lost its Essential Properties.");
+            var dupProp = null;
+            try { dupProp = dupGroup.property(propertyIndex); } catch (ignoreDupProp) { dupProp = null; }
+            if (!dupProp) throw new Error("The Essential Property could not be found in the thumbnail composition.");
+            for (var i = 0; i < count; i++) {
+                var value = values ? values[i] : (type === "slider" ? i : i + 1);
+                try { while (dupProp.numKeys > 0) dupProp.removeKey(dupProp.numKeys); } catch (ignoreKeys) {}
+                try { dupProp.setValue(value); } catch (ignoreValue) { try { dupProp.setValueAtTime(0, value); } catch (ignoreValue2) {} }
+                var path = folder.fsName + "/" + safe + "_" + stamp + "_" + i + ".png",
+                    file = new File(path);
+                if (file.exists) file.remove();
+                dup.saveFrameToPng(0, file);
+                files.push({ index: i, path: path, crop: itemContentCrop(dup, [dupLayer], 0) });
+            }
+        } finally {
+            if (dup) { try { dup.remove(); } catch (ignoreRemove) {} }
+            app.endUndoGroup();
+            try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
+        }
+        try {
+            var all = folder.getFiles(function (f) { return (f instanceof File) && f.name.indexOf(safe + "_") === 0; }) || [];
+            for (var c = 0; c < all.length; c++) {
+                var candidate = all[c], fileName = String(candidate.name);
+                if (fileName.indexOf(safe + "_" + stamp + "_") === 0) continue;
+                try { candidate.remove(); } catch (ignoreOld) {}
+            }
+        } catch (ignoreCleanup) {}
+        return SI_ok({ files: files });
+    }
+
+    /* ============================================================
        State
        ============================================================ */
 
@@ -1607,6 +1850,7 @@ var SI_HOST = (function () {
             switches: [],
             colors: [],
             targets: [],
+            essential: null,
             selection: selectionSummary(null, null, false),
             suggestion: null,
             flags: {
@@ -1627,6 +1871,7 @@ var SI_HOST = (function () {
             frameRate: comp.frameRate
         };
         out.suggestion = friendlySuggestion(comp);
+        out.essential = buildEssentialState(comp);
 
         var list = controllerLayers(comp), i;
         for (i = 0; i < list.length; i++) {
@@ -1718,6 +1963,9 @@ var SI_HOST = (function () {
         var sig = [];
         sig.push("c" + comp.id);
         sig.push("ctl" + (ctl ? controllerId(ctl) : "none"));
+        if (ESSENTIAL_COMP_ID !== null && String(ESSENTIAL_COMP_ID) === String(comp.id) && ESSENTIAL_LAYER_ID !== null) {
+            sig.push("ess" + ESSENTIAL_LAYER_ID);
+        }
         for (i = 0; i < out.effects.length; i++) sig.push(out.effects[i].name + "/" + out.effects[i].matchName);
         out.signature = sig.join("|");
         return out;
@@ -2089,16 +2337,32 @@ var SI_HOST = (function () {
     function actionLoadSelectedController() {
         var comp = activeComp();
         if (!comp) throw new Error("Open a composition first.");
-        var layers = [], found = null, i;
+        var layers = [], found = null, essentialLayer = null, i;
         try { layers = comp.selectedLayers || []; } catch (ignore) {}
         for (i = 0; i < layers.length; i++) {
-            if (!isController(layers[i])) continue;
-            if (found) throw new Error("Select only one Master Control layer.");
-            found = layers[i];
+            if (isController(layers[i])) {
+                if (found) throw new Error("Select only one layer to load.");
+                found = layers[i];
+                continue;
+            }
+            if (essentialControlsForLayer(comp, layers[i]).length) {
+                if (essentialLayer) throw new Error("Select only one layer to load.");
+                essentialLayer = layers[i];
+            }
         }
-        if (!found) throw new Error("Select a Master Control layer in the Timeline, then click Load.");
-        CURRENT_ID = controllerId(found);
-        return SI_ok({ message: "Loaded “" + layerName(found) + "”." });
+        if (found && essentialLayer) throw new Error("Select either a Master Control or a precomp with Essential Properties, not both.");
+        if (essentialLayer) {
+            ESSENTIAL_COMP_ID = comp.id;
+            ESSENTIAL_LAYER_ID = essentialLayer.id;
+            return SI_ok({ message: "Loaded Essential Properties from “" + layerName(essentialLayer) + "”." });
+        }
+        if (found) {
+            ESSENTIAL_COMP_ID = null;
+            ESSENTIAL_LAYER_ID = null;
+            CURRENT_ID = controllerId(found);
+            return SI_ok({ message: "Loaded “" + layerName(found) + "”." });
+        }
+        throw new Error("Select a Master Control layer or a published precomp layer in the Timeline, then click Load.");
     }
 
     function actionCreateSwitch(p) {
@@ -3410,6 +3674,9 @@ var SI_HOST = (function () {
             case "removeController": return actionRemoveController(p);
             case "repairSelected": return actionRepairSelected();
             case "selectController": return actionSelectController(p);
+            case "keyEssential": return actionKeyEssential(p);
+            case "renderEssentialThumbnails": return actionRenderEssentialThumbnails(p);
+            case "exitEssential": return actionExitEssential(p);
             case "revealController": return actionRevealController();
             case "focusEffect": return actionFocusEffect(p);
             case "createSwitch": return actionCreateSwitch(p);

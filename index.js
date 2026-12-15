@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.3.1";
-    var BUILD_ID = "3.3.1_cep_10";
+    var VERSION = "3.4.0";
+    var BUILD_ID = "3.4.0_cep_11";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -256,6 +256,8 @@
         if (App.fatal) { setConnection("bad", "Offline", App.fatal); return; }
         if (!App.state || !App.state.comp) {
             setConnection("warn", "No comp", "Open a composition in After Effects.");
+        } else if (App.state.essential) {
+            setConnection("ok", "Essential", "Connected to Essential Properties on “" + App.state.essential.layerName + "”.");
         } else if (!App.state.controller) {
             setConnection("warn", "No master", "This composition has no SwitchyItchy Master Control yet.");
         } else {
@@ -317,7 +319,16 @@
             if (!found) App.targetId = null;
         }
         if (!App.targetId && state.comp) App.targetId = String(state.comp.id);
-        if (state.controller) {
+        if (state.essential) {
+            App.publish = null;
+            App.search = "";
+            if (App.page === "color" || App.page === "publish") { App.page = "workspace"; App.detail = null; }
+            if (App.page === "switch") {
+                var eMatch = null;
+                for (var ec = 0; ec < state.essential.controls.length; ec++) if (state.essential.controls[ec].name === App.detail) eMatch = state.essential.controls[ec];
+                if (!eMatch) { App.page = "workspace"; App.detail = null; }
+            }
+        } else if (state.controller) {
             if (App.page === "switch") {
                 var match = null;
                 for (var s = 0; s < state.switches.length; s++) if (state.switches[s].name === App.detail) match = state.switches[s];
@@ -388,13 +399,21 @@
             App.lastHtml = null;
             return;
         }
-        if (!App.state || !App.state.comp || !App.state.controller) {
+        if (!App.state || !App.state.comp || (!App.state.controller && !App.state.essential)) {
             view.innerHTML = renderSplash();
             App.lastHtml = null;
             return;
         }
         var html;
-        if (App.page === "switch") {
+        if (App.state.essential) {
+            if (App.page === "switch") {
+                var esw = findEssentialControl(App.detail);
+                if (!esw) { App.page = "workspace"; App.detail = null; html = renderEssentialWorkspace(); }
+                else html = renderEssentialSwitchPage(esw);
+            } else {
+                html = renderEssentialWorkspace();
+            }
+        } else if (App.page === "switch") {
             var sw = findSwitch(App.detail);
             if (!sw) { App.page = "workspace"; App.detail = null; html = renderWorkspace(); }
             else html = renderSwitchPage(sw);
@@ -434,7 +453,7 @@
                 publish.innerHTML = icon("upload") + "<span>Publish</span>";
                 publish.setAttribute("data-built", "1");
             }
-            publish.hidden = !(App.state && App.state.controller);
+            publish.hidden = !(App.state && App.state.controller) || !!(App.state && App.state.essential);
         }
         updateConnectionFromState();
     }
@@ -463,9 +482,10 @@
         var inner = '<div class="empty-hero">' +
             '<span class="empty-orb">' + icon("sliders") + "</span>" +
             "<h2>No Master Control in “" + escapeHtml(comp.name) + "”</h2>" +
-            "<p>Create a Master Control to begin.</p>" +
+            "<p>Create a Master Control, or select a published precomp layer and load its Essential Properties.</p>" +
             '<div class="splash-actions">' +
             '<button class="btn primary block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
+            '<button class="btn block" data-action="load-controller-selected">' + icon("corner-down-right") + "Load Selected Layer</button>" +
             "</div></div>";
         return '<div class="splash">' + brand + inner + '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div></div>";
     }
@@ -526,7 +546,7 @@
             plural(ctl.linkedLayerCount, "linked layer")
         ];
         return '<div class="controller-row">' +
-            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected Master Control" data-tip="Load selected Master Control">' + icon("corner-down-right") + "</button>" +
+            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected Master Control or Essential precomp" data-tip="Load selected Master Control or Essential precomp">' + icon("corner-down-right") + "</button>" +
             '<section class="controller-card">' +
             '<div class="controller-main">' +
             '<div class="app-tile">' + icon("sliders") + "</div>" +
@@ -758,6 +778,13 @@
         return '<svg class="' + (cls || "thumb-svg") + '" viewBox="' + c.x + " " + c.y + " " + c.w + " " + c.h + '" preserveAspectRatio="xMidYMid meet">' +
             '<image data-thumb-path="' + escAttr(entry.path) + '" href="' + escAttr(thumbUrl(entry.path)) + '#r0" x="0" y="0" width="' + comp.width + '" height="' + comp.height + '" preserveAspectRatio="none"></image></svg>';
     }
+    function flashKeyedCard(card) {
+        if (!card) return;
+        card.classList.remove("keyed-flash");
+        void card.offsetWidth;
+        card.classList.add("keyed-flash");
+        setTimeout(function () { if (card) card.classList.remove("keyed-flash"); }, 650);
+    }
     function keyModLabel() { return IS_MAC ? "Cmd" : "Ctrl"; }
     function keyHintText() {
         return App.liveKey
@@ -880,6 +907,90 @@
             "</div></div>";
         html += "</div>";
         html += renderSwitchBoard(sw);
+        html += "</div>";
+        return html;
+    }
+
+    /* ---------------- Essential Properties hub ---------------- */
+    function findEssentialControl(name) {
+        var e = App.state && App.state.essential;
+        if (!e || !e.controls) return null;
+        for (var i = 0; i < e.controls.length; i++) if (e.controls[i].name === name) return e.controls[i];
+        return null;
+    }
+    function essentialThumbKey(ctrl) {
+        var e = App.state && App.state.essential;
+        var comp = App.state && App.state.comp;
+        return (comp ? comp.id : "0") + "\u0000ESS\u0000" + (e ? e.layerId : "0") + "\u0000" + ctrl.name + "\u0000" + ctrl.labels.join("|");
+    }
+    function essentialThumbCache(ctrl) {
+        var key = essentialThumbKey(ctrl);
+        if (!App.thumbs[key]) App.thumbs[key] = { files: {} };
+        return App.thumbs[key];
+    }
+    function essentialThumbEntry(ctrl, index) { return essentialThumbCache(ctrl).files[index] || null; }
+    function essentialNeedsRender(ctrl) {
+        for (var i = 0; i < ctrl.labels.length; i++) if (!essentialThumbEntry(ctrl, i)) return true;
+        return false;
+    }
+    function renderEssentialCard(ctrl, index, thumb) {
+        var num = (index + 1 < 10 ? "0" : "") + (index + 1);
+        return '<div class="essential-card" data-action="essential-key" data-index="' + index + '" tabindex="0" role="button" aria-label="' + (App.liveKey ? "Key " : keyModLabel() + "+click to key ") + escAttr(ctrl.labels[index]) + ' at the playhead">' +
+            '<div class="card-top"><span class="card-num">' + num + '</span><span class="card-title static" title="' + escAttr(ctrl.labels[index]) + '">' + esc(ctrl.labels[index]) + "</span></div>" +
+            '<div class="switch-card-body"><div class="switch-body-face front"><div class="thumb-stage">' +
+            (thumb ? thumbSvg(thumb, "thumb-image") : '<span class="thumb-placeholder">' + icon("image") + "</span>") +
+            "</div></div></div></div>";
+    }
+    function renderEssentialControlCard(c, index) {
+        var isSlider = c.type === "slider";
+        var typeClass = isSlider ? "slider" : "dropdown";
+        var typeLabel = isSlider ? "Slider" : "Drop-down";
+        return '<div class="control-card readonly-control" data-action="open-essential-control" data-name="' + escAttr(c.name) + '" data-index="' + index + '" tabindex="0" role="button" aria-label="Open ' + escAttr(c.name) + '">' +
+            '<div class="type-tile ' + typeClass + '">' + icon(isSlider ? "settings-2" : "joystick") + "</div>" +
+            '<div class="control-copy"><div class="control-title-row"><span class="control-name">' + esc(c.name) + '</span><span class="type-chip ' + typeClass + '">' + typeLabel + "</span></div>" +
+            '<div class="control-meta"><span>' + plural(c.labels.length, "item") + '</span><span class="meta-sep"></span><span>Read-only</span></div></div>' +
+            "</div>";
+    }
+    function renderEssentialWorkspace() {
+        var e = App.state.essential, controls = e.controls || [];
+        var html = '<div class="page">';
+        html += '<section class="controller-card essential-controller">' +
+            '<div class="controller-main">' +
+            '<div class="app-tile">' + icon("layers") + "</div>" +
+            '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge mct">Essential</span></div>' +
+            '<div class="controller-meta"><span>Precomp</span><span class="meta-sep"></span><span>' + esc(e.sourceName || "—") + '</span><span class="meta-sep"></span><span>Read-only</span></div></div>' +
+            '<div class="controller-actions">' +
+            '<button class="icon-btn" data-action="essential-select-layer" aria-label="Select precomp layer" data-tip="Select precomp layer">' + icon("cursor") + "</button>" +
+            '<button class="icon-btn" data-action="exit-essential" aria-label="Exit Essential mode" data-tip="Exit Essential mode">' + icon("x") + "</button>" +
+            "</div></div></section>";
+        html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
+            '<div class="section-tools"><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>";
+        html += '<div class="card-list" id="controlList">';
+        for (var i = 0; i < controls.length; i++) html += renderEssentialControlCard(controls[i], i);
+        html += "</div></div>";
+        return html;
+    }
+    function renderEssentialSwitchPage(ctrl) {
+        var e = App.state.essential;
+        var needsRender = essentialNeedsRender(ctrl);
+        var typeClass = ctrl.type === "slider" ? "slider" : "dropdown";
+        var typeLabel = ctrl.type === "slider" ? "Slider" : "Drop-down";
+        var html = '<div class="page' + (App.liveKey ? " live-on" : "") + '"><div class="detail-head">';
+        html += '<div class="detail-nav"><button class="back-btn" data-action="back">' + icon("chevron-left") + "Workspace</button>" +
+            '<span class="detail-kicker">Essential · Read-only</span></div>';
+        html += '<div class="detail-title-row"><div class="detail-icon">' + detailIconFor(ctrl.type) + "</div>" +
+            '<div class="detail-copy"><h1 class="detail-title">' + esc(ctrl.name) + "</h1>" +
+            '<div class="detail-sub"><span>' + plural(ctrl.labels.length, "item") + '</span><span class="meta-sep"></span><span>Precomp: ' + esc(e.layerName) + '</span><span class="meta-sep"></span><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>" +
+            '<div class="detail-actions"><button class="icon-btn" data-action="essential-select-layer" aria-label="Select precomp layer" data-tip="Select precomp layer">' + icon("cursor") + "</button></div></div>";
+        html += '<div class="detail-toolbar"><span class="type-chip ' + typeClass + '">' + typeLabel + "</span>" +
+            '<div class="switch-view-tools">' +
+            '<button class="icon-btn live-key-btn' + (App.liveKey ? " active" : "") + '" type="button" data-action="toggle-live-key" aria-pressed="' + (App.liveKey ? "true" : "false") + '" aria-label="Live key" data-tip="' + escAttr(App.liveKey ? "Live key on: click tiles to key" : "Live key off: " + keyModLabel() + "+click tiles to key") + '">' + icon("keyframe") + "</button>" +
+            '<button class="icon-btn thumb-render-btn' + (needsRender ? " needs-render" : "") + '" type="button" data-action="essential-thumb-render" data-name="' + escAttr(ctrl.name) + '" aria-label="Render thumbnails" data-tip="' + (needsRender ? "Render thumbnails" : "Refresh thumbnails") + '">' + icon("image") + "</button>" +
+            "</div></div></div>";
+        html += '<div class="thumb-board" id="switchBoard">';
+        for (var i = 0; i < ctrl.labels.length; i++) html += renderEssentialCard(ctrl, i, essentialThumbEntry(ctrl, i));
+        html += "</div>";
+        html += '<div class="thumb-board-foot"><span class="thumb-hint">' + esc(keyHintText()) + "</span></div>";
         html += "</div>";
         return html;
     }
@@ -2084,6 +2195,32 @@
         }
     }
 
+    async function renderEssentialThumbnails(name) {
+        if (App.thumbBusy) return;
+        var ctrl = findEssentialControl(name), e = App.state && App.state.essential;
+        if (!ctrl || !e) return;
+        App.thumbBusy = name;
+        render({ preserveScroll: true });
+        var res = await perform("renderEssentialThumbnails", {
+            layerId: e.layerId,
+            name: ctrl.name,
+            propertyIndex: ctrl.propertyIndex,
+            type: ctrl.type,
+            count: ctrl.labels.length,
+            values: ctrl.values
+        }, { quiet: true, silent: true });
+        App.thumbBusy = null;
+        if (res.ok) {
+            var entry = essentialThumbCache(ctrl), files = (res.res && res.res.files) || [];
+            entry.files = {};
+            for (var i = 0; i < files.length; i++) entry.files[files[i].index] = { path: files[i].path, crop: files[i].crop || null };
+            render({ preserveScroll: true });
+        } else {
+            toast("error", res.error || "Could not render thumbnails.");
+            render({ preserveScroll: true });
+        }
+    }
+
     var ACTIONS = {
         "retry-boot": function () { boot(); },
         "refresh-state": function () { refreshState({ preserveScroll: true }); },
@@ -2104,6 +2241,50 @@
             render({ preserveScroll: true });
         },
         "thumb-render": function (el) { renderThumbnails(el.getAttribute("data-name")); },
+        "essential-thumb-render": function (el) { renderEssentialThumbnails(el.getAttribute("data-name")); },
+        "open-essential-control": function (el) {
+            App.page = "switch";
+            App.detail = el.getAttribute("data-name");
+            App.expanded = {};
+            render({ preserveScroll: false });
+        },
+        "essential-select-layer": async function () {
+            var e = App.state && App.state.essential;
+            if (!e) return;
+            var res = await perform("selectLayer", { layerId: e.layerId }, { silent: true, quiet: true });
+            if (res.ok) toastSelected("Precomp layer selected in the Timeline.");
+            else if (res.error) toast("error", res.error);
+        },
+        "exit-essential": async function () {
+            var res = await perform("exitEssential", {}, { quiet: true, silent: true });
+            if (res.ok) {
+                App.page = "workspace";
+                App.detail = null;
+                App.expanded = {};
+                render({ preserveScroll: false });
+            } else if (res.error) toast("error", res.error);
+        },
+        "essential-key": async function (el, e) {
+            var ev = e || {};
+            var modified = IS_MAC ? !!ev.metaKey : !!ev.ctrlKey;
+            if (!App.liveKey && !modified) return;
+            var ctrl = findEssentialControl(App.detail);
+            var index = parseInt(el.getAttribute("data-index"), 10);
+            if (!ctrl || !App.state.essential) return;
+            var value = ctrl.values && ctrl.values[index] !== undefined ? ctrl.values[index] : (ctrl.type === "slider" ? index : index + 1);
+            var res = await perform("keyEssential", {
+                layerId: App.state.essential.layerId,
+                propertyIndex: ctrl.propertyIndex,
+                index: index,
+                value: value,
+                type: ctrl.type,
+                label: ctrl.labels[index]
+            }, { quiet: true, silent: true });
+            if (res.ok) {
+                flashKeyedCard(el);
+                toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
+            } else if (res.error) toast("error", res.error);
+        },
         "noop": function () {},
         "thumb-key": async function (el, e) {
             if (e && e.target && e.target.closest && e.target.closest("[data-drag-handle]")) return;
@@ -2114,13 +2295,7 @@
             if (!App.liveKey && !modified) return;
             var res = await perform("keySwitch", { name: name, index: index }, { quiet: true, silent: true });
             if (res.ok) {
-                var card = el.closest ? el.closest(".switch-card") : null;
-                if (card) {
-                    card.classList.remove("keyed-flash");
-                    void card.offsetWidth;
-                    card.classList.add("keyed-flash");
-                    setTimeout(function () { card.classList.remove("keyed-flash"); }, 650);
-                }
+                flashKeyedCard(el.closest ? el.closest(".switch-card") : null);
                 toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
             } else if (res.error) toast("error", res.error);
         },
@@ -2613,7 +2788,7 @@
         function dragCandidateFrom(target) {
             if (!target || !target.closest || App.modal || App.menu || App.search) return null;
             var card = target.closest(".control-card, .switch-card");
-            if (!card) return null;
+            if (!card || card.classList.contains("readonly-control")) return null;
             var grip = target.closest("[data-drag-handle]");
             var isControl = card.classList.contains("control-card");
             if (isControl) {
@@ -2839,11 +3014,11 @@
                 if (App.modal) return;
                 if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
                 if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select")) return;
-                var card = e.target.closest ? e.target.closest(".control-card, .switch-card[data-action]") : null;
+                var card = e.target.closest ? e.target.closest(".control-card, .switch-card[data-action], .essential-card[data-action]") : null;
                 if (card) {
                     e.preventDefault();
-                    if (card.classList.contains("switch-card")) {
-                        var keyHandler = ACTIONS["thumb-key"];
+                    if (card.classList.contains("switch-card") || card.classList.contains("essential-card")) {
+                        var keyHandler = ACTIONS[card.getAttribute("data-action")];
                         if (keyHandler) keyHandler(card, e);
                     } else {
                         card.click();
