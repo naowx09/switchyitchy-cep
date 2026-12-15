@@ -1,218 +1,279 @@
-# SwitchyItchy 3.0.0 — Handoff
+# SwitchyItchy — Handoff
 
-**Snapshot:** 2026-12-14 · build `3.0.0_cep_5` · ZXP built and signed
-**Tested on:** macOS, After Effects 27.0 (2027)
-**Package:** `SwitchyItchy-3.0.0.zxp`
-**SHA-256:** `3966e654cf48032f4f9be8d947056dfe59414f071dda4adca46706defd297af9`
+**Snapshot:** 2026-12-16  
+**Current release:** `3.4.12` · build `3.4.12_cep_23`  
+**GitHub:** https://github.com/naowx09/switchyitchy-cep  
+**Latest release:** https://github.com/naowx09/switchyitchy-cep/releases/tag/v3.4.12  
+**Branch:** `main`
 
-This folder is self-contained. Read this first, then `README.md`.
-
----
-
-## 1. What this is
-
-A CEP rewrite of the After Effects ScriptUI panel **SwitchyItchy 2.9.1**, with the same
-Switch / Color / Master Control / registry / expression / Essential Graphics contracts,
-and a new card-based UI.
-
-- Host: After Effects 2020+ (`AEFT [17.0,99.9]`, CEP/CSXS 11.0)
-- Bundle: `com.switchyitchy.cep`, panel id `com.switchyitchy.cep.panel`
-- No Node.js, no platform binaries inside the extension
+This file is the starting point when moving the project to another computer. The source, built ZXP, Git history, and signing material are included in the handoff package.
 
 ---
 
-## 2. First 10 minutes tomorrow (Windows)
+## 1. What SwitchyItchy is
 
-1. **Install the signed package.** Either double-click `SwitchyItchy-3.0.0.zxp`, or run:
+SwitchyItchy is an Adobe After Effects CEP panel for turning a character rig into simple controls:
 
-   ```powershell
-   & "C:\Program Files\Common Files\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe" --install ".\SwitchyItchy-3.0.0.zxp"
-   ```
+- **Master Controls** group a rig.
+- **Switches** control artwork through dropdowns or sliders.
+- **Colors** link fills/strokes to one master color.
+- **Essential Properties** exposes published precomp controls in a read-only view.
+- **Publish** sends eligible controls to Essential Graphics.
+- **Thumbnails** preview each switch state and can be scaled from large cards to a compact list.
 
-2. **Allow the self-signed certificate.** In PowerShell:
-
-   ```powershell
-   foreach ($v in 11,12,13) {
-       New-Item -Path "HKCU:\Software\Adobe\CSXS.$v" -Force | Out-Null
-       New-ItemProperty -Path "HKCU:\Software\Adobe\CSXS.$v" -Name PlayerDebugMode -Value 1 -PropertyType String -Force | Out-Null
-   }
-   ```
-
-3. Restart After Effects.
-4. **Window → Extensions → SwitchyItchy**.
-5. Optional sanity check: **File → Scripts → Run Script File…** → `tools/selftest.jsx`.
-   The log is written to `tools/selftest.log`. Expect `PASS: 138   FAIL: 0`.
-
-If the panel does not appear, see §7.
+The current UI supports keying, live key, controller auto-load, a session lock, update notifications, and list-view drag/reorder.
 
 ---
 
-## 3. Current state
+## 2. First 10 minutes on the new computer
 
-### Implemented
+### Option A — work from the package
 
-- Workspace with a Master Control card and control cards.
-- **Load** arrow (loads the Master Control layer selected in the Timeline) and **+** (new Master Control).
-- Inline rename: click the title of the Master Control, a Switch, a Color, an Item, or the detail page title. Enter commits, Escape cancels.
-- Switch creation: `Consolidate` (one master color) vs `Split by color` (one per distinct color), with live counts.
-- Switch page: item list + **thumbnail board**, frame-0 thumbnails cropped to the linked artwork, per-item refresh, click a tile to key at the playhead (dropdown hold, slider linear).
-- Color page: SV square + hue strip + preview + R/G/B/Hex, Set Color.
-- Color merge gesture: drag the merge handle on a Color card onto another Color.
-- Drag reordering with a card-sized **Drop here** placeholder.
-- Drag an artwork name onto another Item to move the layer.
-- Publish is a full-screen focus view; pushing to Essential Graphics only happens there. `Pushed` ticks stay on cards.
-- 2.9.1 metadata, expressions, controller identity and EG keys are unchanged.
+1. Extract `SwitchyItchy_3.4.12_B023_Handoff.zip`.
+2. The source is in `source/SwitchyItchy_CEP/`.
+3. Read `source/SwitchyItchy_CEP/README.md` for installation and use.
 
-### Known issues / caveats
-
-- **Self-signed certificate.** ZXP installs only with CEP `PlayerDebugMode` enabled. Not Adobe-trusted.
-- **Thumbnails are frame-0 stills**, not live previews.
-- **3D layers** fall back to full-composition thumbnail crops (2D and parented 2D are cropped).
-- **Thumbnail rendering is asynchronous.** AE writes the PNG shortly after `saveFrameToPng`; the panel retries image loads. Files cache in `~/Library/Caches/SwitchyItchy/thumbs` on macOS; on Windows the same code resolves under `AppData\Caches\SwitchyItchy\thumbs` (created automatically, because it uses `Folder.userData.parent`). If that path is unsuitable, change `thumbFolder()` in `jsx/host.jsx`.
-- **One undo entry per thumbnail batch** and per key/artwork move.
-- No automated test runs on Windows yet. The PowerShell build/install scripts are provided but have not been executed on a Windows machine.
-- Within one Item, artwork order is Timeline stacking order and has no rig meaning; move layers between Items instead.
-
----
-
-## 4. Source map
-
-| Path | Role |
-| --- | --- |
-| `CSXS/manifest.xml` | CEP manifest, bundle/version, host range, geometry |
-| `index.html` | panel shell; the dev `preview.js` tag is stripped by both build scripts |
-| `index.js` | panel logic: rendering, modals, drag, thumbnails, publish, polling |
-| `styles.css` | full dark theme |
-| `jsx/CSInterface.js` | minimal CEP bridge |
-| `jsx/host.jsx` | ExtendScript host; single `SI_dispatch(action, payload)` router |
-| `tools/build-zxp.sh` | macOS/bash: syntax check, stage, sign, verify, hash |
-| `tools/build-zxp.ps1` | Windows/PowerShell equivalent |
-| `tools/ZXPSignCmd` | macOS signing tool |
-| `tools/win64/ZXPSignCmd.exe` | Windows signing tool (x64) |
-| `tools/install-dev.sh` | macOS dev copy + `.debug` port 13900 |
-| `tools/install-dev.ps1` | Windows dev copy + `.debug` + registry |
-| `tools/selftest.jsx` | 138-check host self-test, run inside AE |
-| `preview.js` + `preview-frame.html` | browser mock harness at 460×720 (never packaged) |
-| `certificate/` | `SwitchyItchy.p12`, password file, notes |
-
----
-
-## 5. Build and sign
-
-### Windows (PowerShell)
+### Option B — clone from GitHub
 
 ```powershell
-.\tools\build-zxp.ps1
+git clone https://github.com/naowx09/switchyitchy-cep.git
+cd switchyitchy-cep
 ```
 
-Requires the Windows `ZXPSignCmd.exe` (included) and optionally Node.js for syntax checks.
-Reads the password from `certificate\p12-password.txt` or `SI_P12_PASSWORD`.
+The Git bundle included in this package can also recreate the repository offline:
 
-### macOS (bash)
-
-```sh
-./tools/build-zxp.sh
+```powershell
+git clone SwitchyItchy_3.4.12_B023.git.bundle switchyitchy-cep
 ```
 
-Outputs:
+### Verify the build environment
 
-- `dist/SwitchyItchy-3.0.0.zxp`
-- `dist/SwitchyItchy-3.0.0.sha256`
-- `dist/verify-3.0.0.txt`
-- `dist/staging/SwitchyItchy/` (unsigned staged files)
+- After Effects 2020 or newer (AEFT 17+).
+- Node.js is optional; it is used by the build script for syntax checks.
+- Windows build: `tools/build-zxp.ps1`.
+- macOS build: `tools/build-zxp.sh`.
+- The macOS build needs `node`, `xmllint`, and an executable `tools/ZXPSignCmd`.
 
-**Version bumping:** change `ExtensionBundleVersion` in `CSXS/manifest.xml`, `VERSION` in
-`jsx/host.jsx` and `index.js`, and bump `BUILD_ID` in both. The build scripts refuse a
-version mismatch.
+### Install the development copy
 
----
-
-## 6. Development install
-
-### Windows
+Windows:
 
 ```powershell
 .\tools\install-dev.ps1
 ```
 
-Copies the built ZXP to `%APPDATA%\Adobe\CEP\extensions\com.switchyitchy.cep`, writes a
-`.debug` file for Chrome DevTools on `127.0.0.1:13900`, and sets `PlayerDebugMode`.
-Restart After Effects, then open the panel.
-
-### macOS
+macOS:
 
 ```sh
 ./tools/install-dev.sh
 ```
 
-Remove the dev copy later:
+Then restart After Effects and open **Window → Extensions → SwitchyItchy**.
+
+### Runtime test
+
+In After Effects, run **File → Scripts → Run Script File…** and select `tools/selftest.jsx`.
+
+Expected current result:
+
+```text
+PASS: 160   FAIL: 0
+```
+
+The log is written to `tools/selftest.log`.
+
+---
+
+## 3. Source map
+
+| Path | Role |
+| --- | --- |
+| `CSXS/manifest.xml` | CEP manifest, version, AE host range |
+| `index.html` | Panel shell and update bar |
+| `index.js` | UI, rendering, modals, menu, thumbnails, drag/drop, update check |
+| `styles.css` | Dark panel theme and responsive thumbnail layouts |
+| `jsx/host.jsx` | ExtendScript host router and After Effects operations |
+| `jsx/CSInterface.js` | CEP bridge |
+| `preview.js` | Development-only mock host |
+| `preview-frame.html` | 460×720 browser preview harness |
+| `tools/build-zxp.ps1` | Windows signed build |
+| `tools/build-zxp.sh` | macOS signed build |
+| `tools/install-dev.ps1` / `.sh` | Development install |
+| `tools/selftest.jsx` | 160-check AE runtime test |
+| `mockups/` | UI/UX reference mockups |
+| `dist/` | Built ZXP, checksum, verification output |
+| `certificate/` | Local signing certificate — **private, not committed** |
+
+---
+
+## 4. Versioning and release workflow
+
+Current version points:
+
+- `CSXS/manifest.xml` → `ExtensionBundleVersion` and extension `Version`
+- `index.js` → `VERSION` and `BUILD_ID`
+- `jsx/host.jsx` → `VERSION` and `BUILD_ID`
+- `preview.js` → `BUILD_ID` and `version`
+- `tools/selftest.jsx` → expected version
+- `README.md` → current package filename
+- `tools/build-zxp.ps1` and `tools/install-dev.ps1` headers
+
+Build:
 
 ```powershell
-Remove-Item -Recurse -Force "$env:APPDATA\Adobe\CEP\extensions\com.switchyitchy.cep"
+.\tools\build-zxp.ps1
+```
+
+macOS:
+
+```sh
+./tools/build-zxp.sh
+```
+
+The build checks syntax, stages only production files, signs the ZXP, verifies the signature, and writes the checksum.
+
+Publish a GitHub release:
+
+```powershell
+gh release create v3.4.13 `
+  "dist\SwitchyItchy-3.4.13.zxp" `
+  "dist\SwitchyItchy-3.4.13.sha256" `
+  --target main `
+  --title "SwitchyItchy 3.4.13" `
+  --notes-file "release-notes.md"
 ```
 
 ---
 
-## 7. Troubleshooting
+## 5. Current implemented state
 
-| Symptom | Check |
-| --- | --- |
-| Panel missing from Extensions | PlayerDebugMode registry keys (§2), AE restarted, folder name exactly `com.switchyitchy.cep` |
-| Panel blank / no data | Open a composition; run `tools/selftest.jsx`; check `tools/selftest.log` |
-| “Panel and host versions do not match” | `BUILD_ID` differs between `index.js` and `jsx/host.jsx`; rebuild both |
-| Thumbnails blank | Wait 1–2s (async write), click a tile's refresh; check the cache folder is writable; 3D layers use full-comp crops |
-| Drag does nothing | Grab the grip or artwork name; a plain click is not a drag |
+### Panel and controls
 
----
+- Card-based workspace with Master Control and control cards.
+- Whole-card drag for reordering controls and switch Items.
+- Inline rename for controller, Switch, Color, Item, and detail titles.
+- Dropdown and slider Switch types with keyframe-preserving conversion.
+- Color picker, linked properties, Paste Color, and Color combine.
+- Publish focus page for Essential Graphics.
 
-## 8. Testing
+### Controller header
 
-- **Host:** `tools/selftest.jsx` inside AE → `tools/selftest.log` (138 checks).
-- **UI:** open `preview-frame.html` in Chrome; it runs `index.js` against the mock host at
-  460×720. The mock is not packaged.
-- **Panel E2E (macOS only):** Chrome DevTools Protocol on port 13900; scripts live outside
-  this bundle. Ask the previous session if needed.
+- Single `⋯` menu for Load Selected Layer, New Master Control, Show in Timeline, Show in Effect Controls, Publish, and Remove.
+- Blue Publish entry above the destructive Remove entry.
+- Session lock beside `⋯`; locked auto-load is suppressed and explicit loads require confirmation.
+- White card flash when a Master Control loads.
+- Auto-load when exactly one Master Control null is selected in the Timeline.
 
-Current results: 138/138 host, 14/14 thumbnail/crop/drag checks, 60/60 panel E2E
-(on the preceding build; unchanged flows), 0 console errors.
+### Thumbnail workspace
 
----
+- Thumbnail scale slider: 60–140%, persisted globally.
+- 125–140%: one column; 90–124%: two; 80–89%: three; below 80%: list view.
+- Footer is fixed at the bottom; thumbnail area scrolls independently.
+- Slider updates are live.
+- Grid/list cards keep 30px action buttons.
+- List Items are nested cards: row plus linked artwork list inside the same border.
+- Item reorder in list view uses the same dashed **Drop here** placeholder as grid cards.
+- Artwork rows can be dragged between Items in list view.
+- Ctrl/Cmd+click and Live key flash the keyed card/Item.
 
-## 9. Certificate and security
+### Essential Properties
 
-- `certificate/SwitchyItchy.p12` — CN `SwitchyItchy`, valid until 2036-12-11.
-- `certificate/p12-password.txt` — the password. **Keep this bundle private.**
-- Not Adobe-trusted. For public distribution, replace it with a trusted certificate
-  (or Adobe Exchange signing) and re-sign.
-- Rotate the certificate and update `p12-password.txt` if this bundle is shared.
+- Load published precomp layer explicitly.
+- Read-only Essential controls with dropdown/slider keying.
+- Per-switch thumbnail isolation in multi-switch precomps.
 
----
+### Updates
 
-## 10. Build history
-
-| Build | Focus |
-| --- | --- |
-| `3.0.0_cep_1` | Initial CEP port, full UI, parity host |
-| `3.0.0_cep_2` | UI simplification: no tagline/live/MCT, load arrow, inline titles, picker, publish focus |
-| `3.0.0_cep_3` | Thumbnails, board, keying, artwork move, circular add |
-| `3.0.0_cep_4` | Crop attempt + artwork-name drag fix |
-| `3.0.0_cep_5` | Artwork-bounds crop (manual 2D bounds), portable self-test |
+- Panel checks `https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest` on startup and every six hours.
+- Newer release shows a green bar with **View update** and per-version dismissal.
+- Updates are not installed automatically.
 
 ---
 
-## 11. Open items
+## 6. Validation and known state
 
-- Your remaining UI/UX comments (not yet received).
-- 3D layer thumbnail bounds.
-- Optionally: trusted certificate, Windows runtime test, AE 2020–2026 test.
+- AE self-test: **160/160 PASS** on AE 27.0x78.
+- Last build: `3.4.12_cep_23`.
+- Signed ZXP: `dist/SwitchyItchy-3.4.12.zxp`.
+- SHA-256: `673a81312f2e3e676a07e0a86a20b5904fe20cae7a3928894aceb2424c0bc8df`
+- GitHub release `v3.4.12` is public and contains the ZXP and checksum.
+
+### Signing
+
+The current certificate is self-signed:
+
+```text
+CN=SwitchyItchy
+OS Trusted: false
+```
+
+It is fine for development and the aescripts ZXP/UXP Installer when **Enable Debugging** is enabled for CEP 8–12. It is not trusted for normal no-debug installation.
+
+A future release can use a CA-issued code-signing `.p12` or Adobe Exchange distribution. Do not commit signing passwords.
 
 ---
 
-## 12. Decisions worth preserving
+## 7. Decisions worth preserving
 
-- One ExtendScript router (`SI_dispatch`) and one panel state.
-- Registry/expression formats are frozen to 2.9.1; do not rename prefixes.
-- No blocking `alert`/`confirm`; confirmations are `{ok:false, code:"CONFIRM"}` + `force:true`.
-- Empty Switch is an intentional extension; 2.9.1 required artwork.
-- Thumbnails render through a duplicated comp so the user's comp/keys are never modified.
-- Polling ignores selection-only changes and pauses during drag/modal/input.
+- One ExtendScript router: `SI_dispatch(action, payload)`.
+- Registry/expression formats remain compatible with SwitchyItchy 2.9.1.
+- Thumbnails render through duplicated compositions; user comps/keys are not modified.
+- Thumbnail cache is keyed by artwork set, not slot position.
+- Auto-load is limited to exactly one selected Master Control null.
+- Essential precomps are never auto-loaded; loading them is explicit.
+- Lock is session-only and clears when controller/context changes.
+- Menu destructive actions use confirmation; no blocking browser alerts.
+- Update notifications never block or freeze the panel.
+
+---
+
+## 8. Useful paths
+
+Project root on the original computer:
+
+```text
+C:\Users\nicho\OneDrive\Documents\Default Project\SwitchyItchy_CEP
+```
+
+Built ZXP:
+
+```text
+dist\SwitchyItchy-3.4.12.zxp
+```
+
+Development CEP copy:
+
+```text
+%APPDATA%\Adobe\CEP\extensions\com.switchyitchy.cep
+```
+
+Thumbnail cache:
+
+```text
+%APPDATA%\Caches\SwitchyItchy\thumbs
+```
+
+macOS cache:
+
+```text
+~/Library/Caches/SwitchyItchy/thumbs
+```
+
+---
+
+## 9. Open items and next steps
+
+- Obtain a CA-issued code-signing certificate or Adobe Exchange distribution path if no-debug installation is required.
+- Test the package on a clean Windows and clean macOS install.
+- Review the update bar on a fresh 3.4.12 install after a newer release is published.
+- Continue UI/UX polish as requested.
+- Update this handoff file after any significant architectural change.
+
+---
+
+## 10. Commit and release fingerprint
+
+- Code commit before handoff: `eeff217` — `3.4.12_cep_23: list key highlight and highlighted Publish menu item`
+- Handoff documentation commit: see `git log -1` in the extracted repository.
+- Release tag: `v3.4.12`
+- Repository: https://github.com/naowx09/switchyitchy-cep
