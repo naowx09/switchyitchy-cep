@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.0 - CEP host
+ * SWITCHYITCHY 3.4.1 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.0";
+    var VERSION = "3.4.1";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.0_cep_11";
+    var BUILD_ID = "3.4.1_cep_12";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -2163,6 +2163,8 @@ var SI_HOST = (function () {
             app.endUndoGroup();
         }
         CURRENT_ID = controllerId(created);
+        ESSENTIAL_COMP_ID = null;
+        ESSENTIAL_LAYER_ID = null;
         return SI_ok({ message: 'Created Master Control “' + created.name + '”.' });
     }
 
@@ -2182,6 +2184,8 @@ var SI_HOST = (function () {
             app.endUndoGroup();
         }
         CURRENT_ID = controllerId(ctl);
+        ESSENTIAL_COMP_ID = null;
+        ESSENTIAL_LAYER_ID = null;
         return SI_ok({ message: 'Using “' + layerName(ctl) + '” as the Master Control.' });
     }
 

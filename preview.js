@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.0_cep_11";
+    var BUILD_ID = "3.4.1_cep_12";
     var rev = 1;
     var essentialMode = null;
     var essentialFixture = {
@@ -162,7 +162,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.0",
+            version: "3.4.1",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
@@ -522,6 +522,7 @@
             case "repairSelected":
                 return ok({ message: "Master-controller identity was already present." });
             case "createController":
+                essentialMode = null;
                 state.controller = {
                     id: "ctl-2", name: payload.name, ownership: "MCT", sourceId: null, layerId: 11, index: 1,
                     switchCount: 0, colorCount: 0, linkedLayerCount: 0, linkedLinkCount: 0, effectCount: 0
@@ -531,6 +532,7 @@
                 bump();
                 return ok({ message: "Created Master Control “" + payload.name + "”." });
             case "adoptSelected":
+                essentialMode = null;
                 return ok({ message: "Using “Arm Left” as the Master Control." });
             case "removeController":
                 if (!payload.force) return confirm("Remove this Master Control?", "Remove Master Control");

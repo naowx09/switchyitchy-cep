@@ -1,14 +1,25 @@
-# SwitchyItchy 3.4.0 (CEP)
+# SwitchyItchy 3.4.1 (CEP)
 
-SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.4.0
+SwitchyItchy is a character-rig control panel for Adobe After Effects. Version 3.4.1
 continues the CEP (Common Extensibility Platform) rewrite of the ScriptUI panel
 `SwitchyItchy 2.9.1.jsx`, with the same Switch, Color, controller, registry,
 expression and Essential Graphics contracts.
 
 - **Host:** After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 11)
 - **Bundle:** `com.switchyitchy.cep`
-- **Built package:** `dist/SwitchyItchy-3.4.0.zxp`
+- **Built package:** `dist/SwitchyItchy-3.4.1.zxp`
 - **Compatibility marker:** metadata and expressions remain compatible with 2.9.1
+
+## Fixes in 3.4.1
+
+- Essential workspace now uses the same controller row as the local workspace:
+  circular Load button on the left, flat identity in the middle, circular New
+  Master Control button on the right.
+- Master Control identity is flat (no bordered card or gradient bar).
+- Essential control cards use the correct two-column layout, so their titles
+  display properly.
+- Creating or adopting a Master Control exits Essential mode automatically.
+- Side Load / New Master Control buttons are circular.
 
 ## What's new in 3.4.0
 
@@ -65,10 +76,10 @@ expression and Essential Graphics contracts.
 ## Install
 
 1. Quit After Effects.
-2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.0.zxp`, or:
+2. Install the signed package by double-clicking `dist/SwitchyItchy-3.4.1.zxp`, or:
 
    ```sh
-   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.0.zxp"
+   "/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "dist/SwitchyItchy-3.4.1.zxp"
    ```
 
 3. In After Effects, open **Window → Extensions → SwitchyItchy**.
@@ -98,9 +109,9 @@ it is absent).
 The script performs syntax checks, manifest validation, host/manifest version
 matching, staging, signing and signature verification. Output:
 
-- `dist/SwitchyItchy-3.4.0.zxp`
-- `dist/SwitchyItchy-3.4.0.sha256`
-- `dist/verify-3.4.0.txt`
+- `dist/SwitchyItchy-3.4.1.zxp`
+- `dist/SwitchyItchy-3.4.1.sha256`
+- `dist/verify-3.4.1.txt`
 - `dist/staging/SwitchyItchy/` (unsigned staged files)
 
 Certificate password is read from `certificate/p12-password.txt`, or from the

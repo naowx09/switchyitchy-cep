@@ -348,24 +348,14 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 11px 12px;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: linear-gradient(180deg, #292b30 0%, #24262a 100%);
-    overflow: hidden;
+    gap: 0;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
 }
-.controller-card::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 2px;
-    border-radius: 0 2px 2px 0;
-    background: linear-gradient(180deg, var(--accent), var(--accent-2));
-    opacity: .85;
-}
+.controller-card::before { display: none; }
 .controller-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .app-tile {
     display: grid;
@@ -434,13 +424,13 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 .controller-actions {
     position: absolute;
     top: 50%;
-    right: 8px;
+    right: 0;
     display: flex;
     align-items: center;
     gap: 1px;
     padding: 2px 3px 2px 22px;
     border-radius: 7px;
-    background: linear-gradient(90deg, rgba(41, 43, 48, 0), #292b30 30%);
+    background: linear-gradient(90deg, rgba(30, 31, 34, 0), var(--bg) 30%);
     transform: translateY(-50%);
     opacity: 0;
     pointer-events: none;
@@ -448,26 +438,30 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 }
 .controller-card:hover .controller-actions,
 .controller-card:focus-within .controller-actions { opacity: 1; pointer-events: auto; }
-.controller-row { display: flex; align-items: stretch; gap: 6px; }
+.controller-row { display: flex; align-items: center; gap: 9px; }
 .controller-row .controller-card { flex: 1 1 auto; min-width: 0; }
 .side-btn {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: auto;
-    min-height: 56px;
+    width: 42px;
+    height: 42px;
+    min-height: 0;
     flex: 0 0 auto;
+    align-self: center;
+    padding: 0;
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: 50%;
     background: var(--surface);
     color: var(--sub);
     cursor: pointer;
-    transition: color .12s ease, border-color .12s ease, background-color .12s ease;
+    transition: color .12s ease, border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
 }
-.side-btn:hover { color: var(--accent-2); border-color: rgba(51, 158, 255, .45); background: var(--surface-2); }
+.side-btn:hover { color: var(--accent-2); border-color: rgba(51, 158, 255, .45); background: var(--surface-2); box-shadow: 0 0 0 3px var(--accent-soft); }
 .side-btn .icon { width: 18px; height: 18px; }
 .controller-name.static { cursor: default; }
 .controller-name.static:hover { color: var(--text); }
+.essential-controller .controller-name { cursor: default; }
+.essential-controller .controller-name:hover { color: var(--text); }
 
 /* Section headers */
 .section-head {
@@ -537,6 +531,9 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 .control-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .control-card.dragging { opacity: .3; }
 .control-card.missing { border-style: dashed; opacity: .8; }
+.control-card.readonly-control { grid-template-columns: 34px minmax(0, 1fr); }
+.readonly-control .control-name { cursor: default; }
+.readonly-control .control-name:hover { color: var(--text); }
 .grip {
     display: grid;
     place-items: center;

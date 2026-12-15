@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.0";
-    var BUILD_ID = "3.4.0_cep_11";
+    var VERSION = "3.4.1";
+    var BUILD_ID = "3.4.1_cep_12";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -954,7 +954,9 @@
     function renderEssentialWorkspace() {
         var e = App.state.essential, controls = e.controls || [];
         var html = '<div class="page">';
-        html += '<section class="controller-card essential-controller">' +
+        html += '<div class="controller-row">' +
+            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected layer" data-tip="Load selected Master Control or Essential precomp">' + icon("corner-down-right") + "</button>" +
+            '<section class="controller-card essential-controller">' +
             '<div class="controller-main">' +
             '<div class="app-tile">' + icon("layers") + "</div>" +
             '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge mct">Essential</span></div>' +
@@ -962,7 +964,9 @@
             '<div class="controller-actions">' +
             '<button class="icon-btn" data-action="essential-select-layer" aria-label="Select precomp layer" data-tip="Select precomp layer">' + icon("cursor") + "</button>" +
             '<button class="icon-btn" data-action="exit-essential" aria-label="Exit Essential mode" data-tip="Exit Essential mode">' + icon("x") + "</button>" +
-            "</div></div></section>";
+            "</div></div></section>" +
+            '<button class="side-btn" data-action="new-controller" aria-label="New Master Control" data-tip="New Master Control">' + icon("plus") + "</button>" +
+            "</div>";
         html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
             '<div class="section-tools"><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>";
         html += '<div class="card-list" id="controlList">';
