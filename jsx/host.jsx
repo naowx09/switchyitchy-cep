@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.4 - CEP host
+ * SWITCHYITCHY 3.4.5 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.4";
+    var VERSION = "3.4.5";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.4_cep_15";
+    var BUILD_ID = "3.4.5_cep_16";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -1999,6 +1999,7 @@ var SI_HOST = (function () {
             controller: null,
             effects: [],
             selection: { layerCount: 0, layerIds: [], propertyCount: 0, shapeLayerCount: 0 },
+            selectedMaster: null,
             signature: ""
         };
         if (!comp) { out.signature = "none"; return out; }
@@ -2033,6 +2034,12 @@ var SI_HOST = (function () {
             propertyCount: propCount,
             shapeLayerCount: shapeCount
         };
+        // The panel auto-loads a Master Control only when the Timeline selection
+        // is exactly one Master Control layer. Multi-selection (for example while
+        // rigging artwork) stays untouched.
+        if (layers.length === 1 && isController(layers[0])) {
+            out.selectedMaster = { id: controllerId(layers[0]), name: layerName(layers[0]) };
+        }
 
         var sig = [];
         sig.push("c" + comp.id);
@@ -2398,6 +2405,15 @@ var SI_HOST = (function () {
         var comp = activeComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         focusEffectControls(comp, ctl, null);
+        return SI_ok({ silent: true });
+    }
+
+    function actionRevealLayer(p) {
+        var comp = activeComp();
+        if (!comp) throw new Error("Open a composition first.");
+        var layer = findLayerById(comp, p && p.layerId);
+        if (!layer) throw new Error("That layer is no longer available.");
+        focusEffectControls(comp, layer, null);
         return SI_ok({ silent: true });
     }
 
@@ -3756,6 +3772,7 @@ var SI_HOST = (function () {
             case "renderEssentialThumbnails": return actionRenderEssentialThumbnails(p);
             case "exitEssential": return actionExitEssential(p);
             case "revealController": return actionRevealController();
+            case "revealLayer": return actionRevealLayer(p);
             case "focusEffect": return actionFocusEffect(p);
             case "createSwitch": return actionCreateSwitch(p);
             case "addItems": return actionAddItems(p);

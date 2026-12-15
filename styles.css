@@ -421,43 +421,24 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
     line-height: 1.35;
 }
 .meta-sep { width: 2px; height: 2px; border-radius: 50%; background: #5b5f67; flex: 0 0 auto; }
-.controller-actions {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    display: flex;
-    align-items: center;
-    gap: 1px;
-    padding: 2px 3px 2px 22px;
-    border-radius: 7px;
-    background: linear-gradient(90deg, rgba(30, 31, 34, 0), var(--bg) 30%);
-    transform: translateY(-50%);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .12s ease;
-}
-.controller-card:hover .controller-actions,
-.controller-card:focus-within .controller-actions { opacity: 1; pointer-events: auto; }
 .controller-row { display: flex; align-items: center; gap: 9px; }
 .controller-row .controller-card { flex: 1 1 auto; min-width: 0; }
-.side-btn {
+.controller-main .menu-trigger { margin-left: auto; }
+.menu-trigger {
     display: grid;
     place-items: center;
-    width: 42px;
-    height: 42px;
-    min-height: 0;
+    width: 30px;
+    height: 30px;
     flex: 0 0 auto;
-    align-self: center;
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: var(--surface);
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
     color: var(--sub);
-    cursor: pointer;
-    transition: color .12s ease, border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+    transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
-.side-btn:hover { color: var(--accent-2); border-color: rgba(51, 158, 255, .45); background: var(--surface-2); box-shadow: 0 0 0 3px var(--accent-soft); }
-.side-btn .icon { width: 18px; height: 18px; }
+.menu-trigger:hover, .menu-trigger:focus-visible { background: var(--hover); border-color: var(--line); color: var(--text); outline: none; }
+.menu-trigger .icon { width: 17px; height: 17px; }
 .controller-name.static { cursor: default; }
 .controller-name.static:hover { color: var(--text); }
 .essential-controller .controller-name { cursor: default; }
@@ -612,18 +593,21 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
     display: flex;
     align-items: center;
     gap: 1px;
-    padding: 2px 3px 2px 24px;
+    padding: 2px 3px;
     border-radius: 7px;
-    background: linear-gradient(90deg, transparent, var(--surface-2) 32%);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .12s ease;
+    opacity: 1;
+    pointer-events: auto;
 }
-.control-card:hover .control-trailing, .control-card:focus-within .control-trailing { opacity: 1; pointer-events: auto; }
-.control-trailing .icon-btn { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--sub); }
+.control-card .control-copy { padding-right: 88px; }
+.control-card.readonly-control .control-copy { padding-right: 0; }
+.control-trailing .icon-btn { width: 26px; height: 26px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--sub); }
 .control-trailing .icon-btn .icon { width: 13px; height: 13px; }
-.control-trailing .icon-btn:hover { color: var(--text); border-color: #565b64; background: var(--hover); }
-.control-trailing .icon-btn.danger:hover { color: var(--danger); border-color: rgba(237, 106, 106, .42); background: var(--danger-soft); }
+.control-card:hover .control-trailing .icon-btn,
+.control-card:focus-within .control-trailing .icon-btn { border-color: var(--line); background: var(--surface-2); }
+.control-card .control-trailing .icon-btn:hover,
+.control-card:hover .control-trailing .icon-btn:hover { color: var(--text); border-color: #565b64; background: var(--hover); }
+.control-card .control-trailing .icon-btn.danger:hover,
+.control-card:hover .control-trailing .icon-btn.danger:hover { color: var(--danger); border-color: rgba(237, 106, 106, .42); background: var(--danger-soft); }
 
 /* Empty inline */
 .empty-inline {
@@ -1126,7 +1110,6 @@ body.is-dragging .control-card, body.is-dragging .switch-card { cursor: default;
     .topbar-publish span { display: none; }
     .topbar-publish { width: 30px; padding: 0; }
     .search-wrap { width: 118px; }
-    .controller-actions .icon-btn.hide-narrow { display: none; }
     .detail-actions .icon-btn.hide-narrow { display: none; }
     .color-editor { grid-template-columns: 54px minmax(0, 1fr); }
     .color-preview-large { width: 54px; height: 54px; }

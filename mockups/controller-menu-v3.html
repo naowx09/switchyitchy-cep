@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchyItchy — Controller Menu + Card Icons Mockup</title>
+<style>
+    :root {
+        --bg:#1e1f22; --elev:#232428; --surface:#2b2d31; --surface-2:#303237; --hover:#35373c; --inset:#1a1b1e;
+        --line:#3f4147; --line-soft:#33353a; --text:#f2f3f5; --sub:#b5bac1; --muted:#80848e;
+        --accent:#339eff; --accent-2:#6bdcff; --accent-soft:rgba(51,158,255,.14); --accent-line:rgba(51,158,255,.38);
+        --danger:#ed6a6a; --danger-soft:rgba(237,106,106,.13); --success:#5dd39e; --success-soft:rgba(93,211,158,.12);
+        --warn:#f0b95c; --warn-soft:rgba(240,185,92,.12);
+        --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; min-height:100%; }
+    body { background:#141518; color:var(--text); font:12px/1.4 var(--font); -webkit-font-smoothing:antialiased; padding:18px 20px 36px; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+    .ic-fill { fill:currentColor; stroke:none; }
+
+    .brief { max-width:980px; margin:0 auto 16px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .brief h1 { margin:0; font-size:14px; font-weight:700; letter-spacing:-.01em; }
+    .brief p { margin:0; color:var(--muted); font-size:10.5px; }
+
+    .stage { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; justify-content:center; }
+    .specimen { display:flex; flex-direction:column; gap:7px; width:460px; max-width:100%; }
+    .specimen-cap { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:0 2px; }
+    .specimen-cap b { color:var(--sub); font-weight:700; }
+
+    .panel {
+        width:460px; max-width:100%; min-height:590px; overflow:hidden; display:flex; flex-direction:column;
+        border:1px solid #34373d; border-radius:10px; background:var(--bg); box-shadow:0 22px 56px rgba(0,0,0,.5);
+    }
+    .topbar { display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 12px; border-bottom:1px solid var(--line); background:rgba(30,31,34,.94); flex:0 0 auto; }
+    .brand { flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
+    .brand-word { font-family:ui-monospace,Consolas,monospace; font-weight:800; font-size:17px; letter-spacing:.07em; color:var(--accent); white-space:nowrap; }
+    .brand-word .x { color:var(--accent-2); font-size:13px; margin:0 3px; }
+    .topbar-menu { display:grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--sub); }
+    .topbar-menu:hover { background:var(--hover); color:var(--text); }
+    .topbar-menu .ic { width:15px; height:15px; }
+    .publish { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px; border:1px solid #4ba9ff; border-radius:7px; background:linear-gradient(180deg,#3aa2fb,#2e8bdd); color:#fff; font-size:11px; font-weight:600; box-shadow:0 1px 0 rgba(255,255,255,.12) inset; }
+    .publish .ic { width:14px; height:14px; }
+    .view { flex:1; padding:16px 12px 22px; }
+    .page { display:flex; flex-direction:column; gap:12px; }
+
+    /* Controller row */
+    .controller-row { position:relative; display:flex; align-items:center; gap:9px; min-height:48px; }
+    .controller-main { display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 auto; padding:3px 2px; }
+    .app-tile { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--sub); flex:0 0 auto; }
+    .app-tile.accent { border-color:rgba(51,158,255,.38); border-radius:9px; background:rgba(51,158,255,.09); color:var(--accent-2); }
+    .app-tile .ic { width:17px; height:17px; }
+    .controller-copy { min-width:0; flex:1 1 auto; }
+    .controller-name-row { display:flex; align-items:center; gap:6px; min-width:0; }
+    .controller-name { font-size:13px; font-weight:700; color:var(--text); letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .badge { display:inline-flex; align-items:center; height:16px; padding:0 5px; border:1px solid var(--line); border-radius:4px; background:var(--inset); color:var(--muted); font-size:7.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+    .badge.mct { color:var(--accent-2); border-color:rgba(107,220,255,.28); background:rgba(107,220,255,.07); }
+    .controller-meta { display:flex; align-items:center; gap:6px; margin-top:3px; color:var(--muted); font-size:10px; }
+    .controller-meta .lock { display:inline-flex; align-items:center; gap:3px; color:var(--muted); }
+    .controller-meta .lock .ic { width:11px; height:11px; }
+
+    /* Header menu trigger + dropdown */
+    .row-menu { position:relative; flex:0 0 auto; align-self:center; }
+    .row-menu-btn { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--sub); transition:background-color .12s, color .12s, border-color .12s; }
+    .row-menu-btn:hover, .row-menu-btn.active { background:var(--hover); border-color:var(--line); color:var(--text); }
+    .row-menu-btn .ic { width:19px; height:19px; }
+    .row-menu .ic { stroke-width:1.8; }
+
+    .menu { position:absolute; top:calc(100% + 6px); right:0; z-index:40; min-width:212px; padding:4px; border:1px solid #4a4d54; border-radius:8px; background:var(--elev); box-shadow:0 12px 32px rgba(0,0,0,.48); animation:menuIn .12s ease both; }
+    .menu[hidden] { display:none; }
+    @keyframes menuIn { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
+    .menu-item { display:flex; align-items:center; gap:8px; width:100%; height:30px; padding:0 8px; border:0; border-radius:5px; background:transparent; color:var(--sub); font-size:10.5px; text-align:left; white-space:nowrap; }
+    .menu-item:hover { background:var(--hover); color:var(--text); }
+    .menu-item .ic { width:14px; height:14px; color:var(--muted); }
+    .menu-item:hover .ic { color:var(--accent-2); }
+    .menu-item .shortcut { margin-left:auto; color:#676b73; font-size:9px; }
+    .menu-sep { height:1px; margin:4px 3px; background:var(--line-soft); }
+    .menu-item.danger { color:var(--danger); }
+    .menu-item.danger .ic { color:var(--danger); }
+    .menu-item.danger:hover { background:var(--danger-soft); }
+    .menu-note { padding:5px 8px 6px; color:var(--muted); font-size:8.5px; letter-spacing:.02em; }
+
+    /* Section header */
+    .section-head { display:flex; align-items:center; gap:6px; min-height:30px; margin-top:2px; }
+    .section-title { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    .count-pill { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:15px; padding:0 4px; border:1px solid var(--line); border-radius:999px; background:var(--inset); color:var(--muted); font-size:8px; font-weight:700; }
+    .section-tools { margin-left:auto; display:flex; align-items:center; gap:6px; }
+    .pushed-mark { display:inline-flex; align-items:center; gap:3px; color:var(--success); font-size:9.5px; font-weight:600; }
+    .pushed-mark .ic { width:11px; height:11px; }
+    .readonly-mark { display:inline-flex; align-items:center; gap:4px; color:var(--muted); font-size:9.5px; font-weight:600; }
+    .readonly-mark .ic { width:11px; height:11px; }
+    .search-wrap { position:relative; display:flex; align-items:center; width:154px; }
+    .search-wrap .ic { position:absolute; left:8px; width:12px; height:12px; color:var(--muted); }
+    .search-input { width:100%; height:28px; padding:0 8px 0 25px; border:1px solid var(--line); border-radius:999px; background:var(--inset); color:var(--muted); font-size:9.5px; }
+    .search-input::placeholder { color:var(--muted); }
+
+    /* Control cards */
+    .card-list { display:flex; flex-direction:column; gap:10px; }
+    .control-card {
+        position:relative; display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:9px;
+        min-height:58px; padding:8px 9px 8px 8px; border:1px solid var(--line); border-radius:9px; background:var(--surface);
+        transition:background-color .14s ease, border-color .14s ease;
+    }
+    .control-card:hover { background:var(--surface-2); border-color:#4a4d54; }
+    .control-card.readonly { padding-right:10px; }
+    .type-tile { display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:8px; background:var(--inset); color:var(--sub); flex:0 0 auto; }
+    .type-tile .ic { width:17px; height:17px; }
+    .type-tile.dropdown { color:#66b7ff; border-color:rgba(51,158,255,.26); background:rgba(51,158,255,.08); }
+    .type-tile.color { padding:0; overflow:hidden; position:relative; border-color:rgba(240,185,92,.24); background:rgba(240,185,92,.06); }
+    .type-tile.swatch { background:#dd4122; }
+    .control-copy { min-width:0; }
+    .control-title-row { display:flex; align-items:center; gap:6px; min-width:0; }
+    .control-name { font-size:12px; font-weight:650; letter-spacing:-.005em; white-space:nowrap; }
+    .type-chip { display:inline-flex; align-items:center; height:15px; padding:0 4px; border:1px solid var(--line); border-radius:3px; font-size:7px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+    .type-chip.dropdown { color:#7cc2ff; border-color:rgba(51,158,255,.28); background:rgba(51,158,255,.07); }
+    .type-chip.color { color:var(--warn); border-color:rgba(240,185,92,.28); background:rgba(240,185,92,.07); }
+    .control-meta { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin-top:3px; color:var(--muted); font-size:9.5px; line-height:1.3; }
+    .meta-sep { width:2px; height:2px; border-radius:50%; background:#5b5f67; flex:0 0 auto; }
+
+    /* Always-visible trailing icons: no outlines at rest, outline on hover */
+    .control-trailing { position:absolute; top:50%; right:6px; transform:translateY(-50%); display:flex; align-items:center; gap:2px; padding:2px 3px; border-radius:7px; background:none; }
+    .control-trailing .icon-btn {
+        display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; padding:0;
+        border:1px solid transparent; border-radius:6px; background:transparent; color:var(--sub);
+        transition:background-color .12s, border-color .12s, color .12s;
+    }
+    .control-trailing .icon-btn .ic { width:13px; height:13px; }
+    .control-card:hover .control-trailing .icon-btn { border-color:var(--line); background:var(--surface-2); }
+    .control-trailing .icon-btn:hover { color:var(--text); border-color:#565b64; background:var(--hover); }
+    .control-trailing .icon-btn.danger:hover { color:var(--danger); border-color:rgba(237,106,106,.42); background:var(--danger-soft); }
+    .control-card .control-copy { padding-right:84px; }
+    .control-card.readonly .control-copy { padding-right:0; }
+
+    /* Forced-hover example strip */
+    .state-strip { width:100%; max-width:980px; margin:20px auto 0; display:flex; flex-direction:column; gap:8px; }
+    .state-strip h2 { margin:0; color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+    .state-row { display:flex; flex-wrap:wrap; gap:16px; }
+    .state-cell { flex:1 1 340px; min-width:290px; display:flex; flex-direction:column; gap:5px; }
+    .state-label { color:var(--muted); font-size:9px; }
+    .state-cell .control-card { min-height:54px; }
+    .control-card.force-hover { background:var(--surface-2); border-color:#4a4d54; }
+    .control-card.force-hover .control-trailing .icon-btn { border-color:var(--line); background:var(--surface-2); }
+    .control-card.force-hover .control-trailing .icon-btn:hover { border-color:#565b64; background:var(--hover); }
+
+    .tip { margin:14px auto 0; max-width:980px; color:var(--muted); font-size:10px; line-height:1.5; }
+    .tip b { color:var(--sub); font-weight:600; }
+    @media (max-width: 980px) { .stage { justify-content:flex-start; } }
+</style>
+</head>
+<body>
+<div class="brief">
+    <h1>SwitchyItchy — Controller header menu + control-card action icons</h1>
+    <p>Interactive mockup · click ⋯ to toggle the menu · hover cards to see outlines</p>
+</div>
+
+<div class="stage">
+    <!-- ============ ESSENTIAL WORKSPACE ============ -->
+    <div class="specimen">
+        <div class="specimen-cap"><b>Essential workspace</b><span>Menu open by default</span></div>
+        <div class="panel">
+            <div class="topbar">
+                <div class="brand">
+                    <span class="brand-word">SWITCHY<span class="x">×</span>ITCHY</span>
+                    <button class="topbar-menu" type="button" aria-label="Main menu">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+                    </button>
+                </div>
+                <button class="publish" type="button">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>
+                    Publish
+                </button>
+            </div>
+            <div class="view">
+                <div class="page">
+                    <div class="controller-row">
+                        <div class="controller-main">
+                            <div class="app-tile"><svg class="ic" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></div>
+                            <div class="controller-copy">
+                                <div class="controller-name-row"><span class="controller-name">TestRig</span><span class="badge mct">Essential</span></div>
+                                <div class="controller-meta"><span>Precomp</span></div>
+                            </div>
+                            <div class="row-menu">
+                                <button class="row-menu-btn active" type="button" data-menu-toggle="essentialMenu" aria-haspopup="menu" aria-expanded="true" aria-label="Essential precomp actions" title="Precomp actions">
+                                    <svg class="ic ic-fill" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+                                </button>
+                                <div class="menu" id="essentialMenu" role="menu">
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>Load Selected Layer…</button>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>New Master Control…</button>
+                                    <div class="menu-sep"></div>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg>Show in Timeline</button>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>Show in Effect Controls</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-head">
+                        <span class="section-title">Controls</span>
+                        <span class="count-pill">1</span>
+                        <div class="section-tools">
+                            <span class="readonly-mark"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Read-only</span>
+                        </div>
+                    </div>
+
+                    <div class="card-list">
+                        <div class="control-card readonly">
+                            <div class="type-tile dropdown"><svg class="ic" viewBox="0 0 24 24"><path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/></svg></div>
+                            <div class="control-copy">
+                                <div class="control-title-row"><span class="control-name">YY</span><span class="type-chip dropdown">Drop-down</span></div>
+                                <div class="control-meta"><span>3 items</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ LOCAL WORKSPACE ============ -->
+    <div class="specimen">
+        <div class="specimen-cap"><b>Local workspace</b><span>Click ⋯ — adds Remove Master Control</span></div>
+        <div class="panel">
+            <div class="topbar">
+                <div class="brand">
+                    <span class="brand-word">SWITCHY<span class="x">×</span>ITCHY</span>
+                    <button class="topbar-menu" type="button" aria-label="Main menu">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+                    </button>
+                </div>
+                <button class="publish" type="button">
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>
+                    Publish
+                </button>
+            </div>
+            <div class="view">
+                <div class="page">
+                    <div class="controller-row">
+                        <div class="controller-main">
+                            <div class="app-tile accent"><svg class="ic" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg></div>
+                            <div class="controller-copy">
+                                <div class="controller-name-row"><span class="controller-name">Y</span></div>
+                                <div class="controller-meta"><span>1 switch</span><span class="meta-sep"></span><span>1 color</span><span class="meta-sep"></span><span>3 linked layers</span></div>
+                            </div>
+                            <div class="row-menu">
+                                <button class="row-menu-btn" type="button" data-menu-toggle="localMenu" aria-haspopup="menu" aria-expanded="false" aria-label="Master Control actions" title="Master Control actions">
+                                    <svg class="ic ic-fill" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+                                </button>
+                                <div class="menu" id="localMenu" role="menu" hidden>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>Load Selected Layer…</button>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>New Master Control…</button>
+                                    <div class="menu-sep"></div>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg>Show in Timeline</button>
+                                    <button class="menu-item" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>Show in Effect Controls</button>
+                                    <div class="menu-sep"></div>
+                                    <button class="menu-item danger" type="button" role="menuitem"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>Remove Master Control…</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-head">
+                        <span class="section-title">Controls</span>
+                        <span class="count-pill">2</span>
+                        <div class="section-tools">
+                            <div class="search-wrap">
+                                <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input class="search-input" type="search" placeholder="Search controls" aria-label="Search controls">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-list">
+                        <div class="control-card">
+                            <div class="type-tile dropdown"><svg class="ic" viewBox="0 0 24 24"><path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/></svg></div>
+                            <div class="control-copy">
+                                <div class="control-title-row"><span class="control-name">YY</span><span class="type-chip dropdown">Drop-down</span></div>
+                                <div class="control-meta"><span>3 items</span><span class="meta-sep"></span><span>3 linked layers</span><span class="meta-sep"></span><span class="pushed-mark"><svg class="ic" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></svg>Pushed</span></div>
+                            </div>
+                            <div class="control-trailing">
+                                <button class="icon-btn" type="button" aria-label="Select linked artwork" title="Select linked artwork"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg></button>
+                                <button class="icon-btn danger" type="button" aria-label="Remove Switch" title="Remove Switch"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button>
+                            </div>
+                        </div>
+
+                        <div class="control-card">
+                            <div class="type-tile color swatch"></div>
+                            <div class="control-copy">
+                                <div class="control-title-row"><span class="control-name">Color</span><span class="type-chip color">Color</span></div>
+                                <div class="control-meta"><span>#DD4122</span><span class="meta-sep"></span><span>2 linked properties</span></div>
+                            </div>
+                            <div class="control-trailing">
+                                <button class="icon-btn" type="button" aria-label="Combine Color" title="Drag onto another Color to combine"><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></button>
+                                <button class="icon-btn" type="button" aria-label="Select linked layers" title="Select linked layers"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg></button>
+                                <button class="icon-btn danger" type="button" aria-label="Remove Color" title="Remove Color"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="state-strip">
+    <h2>Control card icon states — always visible, outline only on hover</h2>
+    <div class="state-row">
+        <div class="state-cell">
+            <span class="state-label">At rest — icons visible, no boxes</span>
+            <div class="control-card">
+                <div class="type-tile color swatch"></div>
+                <div class="control-copy">
+                    <div class="control-title-row"><span class="control-name">Color</span><span class="type-chip color">Color</span></div>
+                    <div class="control-meta"><span>#DD4122</span><span class="meta-sep"></span><span>2 linked properties</span></div>
+                </div>
+                <div class="control-trailing">
+                    <button class="icon-btn" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></button>
+                    <button class="icon-btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg></button>
+                    <button class="icon-btn danger" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button>
+                </div>
+            </div>
+        </div>
+        <div class="state-cell">
+            <span class="state-label">Hover — button outlines appear</span>
+            <div class="control-card force-hover">
+                <div class="type-tile color swatch"></div>
+                <div class="control-copy">
+                    <div class="control-title-row"><span class="control-name">Color</span><span class="type-chip color">Color</span></div>
+                    <div class="control-meta"><span>#DD4122</span><span class="meta-sep"></span><span>2 linked properties</span></div>
+                </div>
+                <div class="control-trailing">
+                    <button class="icon-btn" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></button>
+                    <button class="icon-btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="m3 3 7.1 18 2.4-7.4L20 11.1Z"/></svg></button>
+                    <button class="icon-btn danger" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="tip"><b>Notes:</b> Controller row loses both round side buttons. Essential subtitle is now just “Precomp” (badge already says Essential; lock + Read-only stay in the Controls header). Local menu adds the destructive Remove Master Control action. Essential menu has no remove action because it is read-only.</p>
+
+<script>
+(function () {
+    var buttons = document.querySelectorAll("[data-menu-toggle]");
+    function closeAll(except) {
+        for (var i = 0; i < buttons.length; i++) {
+            var b = buttons[i], id = b.getAttribute("data-menu-toggle"), menu = document.getElementById(id);
+            if (!menu) continue;
+            if (except && b === except) continue;
+            menu.hidden = true;
+            b.classList.remove("active");
+            b.setAttribute("aria-expanded", "false");
+        }
+    }
+    for (var i = 0; i < buttons.length; i++) {
+        (function (btn) {
+            btn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var menu = document.getElementById(btn.getAttribute("data-menu-toggle"));
+                if (!menu) return;
+                var open = !menu.hidden;
+                closeAll(null);
+                if (!open) {
+                    menu.hidden = false;
+                    btn.classList.add("active");
+                    btn.setAttribute("aria-expanded", "true");
+                }
+            });
+        })(buttons[i]);
+    }
+    document.addEventListener("click", function (e) {
+        if (!e.target.closest(".row-menu")) closeAll(null);
+    });
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeAll(null);
+    });
+    var items = document.querySelectorAll(".menu-item");
+    for (var j = 0; j < items.length; j++) {
+        items[j].addEventListener("click", function () {
+            closeAll(null);
+        });
+    }
+})();
+</script>
+</body>
+</html>

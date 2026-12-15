@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.4";
-    var BUILD_ID = "3.4.4_cep_15";
+    var VERSION = "3.4.5";
+    var BUILD_ID = "3.4.5_cep_16";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -220,6 +220,7 @@
         pollTimer: null,
         lastSig: null,
         lastHtml: null,
+        autoLoadTried: null,
         busyTimer: null,
         inlineEditing: false,
         colorDrag: null,
@@ -546,7 +547,6 @@
             plural(ctl.linkedLayerCount, "linked layer")
         ];
         return '<div class="controller-row">' +
-            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected Master Control or Essential precomp" data-tip="Load selected Master Control or Essential precomp">' + icon("corner-down-right") + "</button>" +
             '<section class="controller-card">' +
             '<div class="controller-main">' +
             '<div class="app-tile">' + icon("sliders") + "</div>" +
@@ -557,13 +557,8 @@
             "</div>" +
             '<div class="controller-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join('<span class="meta-sep"></span>') + "</div>" +
             "</div>" +
-            '<div class="controller-actions">' +
-            '<button class="icon-btn" data-action="select-controller" aria-label="Select Master Control in Timeline" data-tip="Select in Timeline">' + icon("cursor") + "</button>" +
-            '<button class="icon-btn" data-action="reveal-controller" aria-label="Show Effect Controls" data-tip="Show Effect Controls">' + icon("panel") + "</button>" +
-            '<button class="icon-btn danger" data-action="controller-remove" aria-label="Remove Master Control" data-tip="Remove Master Control">' + icon("trash") + "</button>" +
-            "</div></div></section>" +
-            '<button class="side-btn" data-action="new-controller" aria-label="New Master Control" data-tip="New Master Control">' + icon("plus") + "</button>" +
-            "</div>";
+            '<button class="menu-trigger" type="button" data-action="controller-header-menu" data-kind="local" aria-haspopup="menu" aria-label="Master Control actions" data-tip="Master Control actions">' + icon("more") + "</button>" +
+            "</div></section></div>";
     }
 
     function renderControlCard(c, index) {
@@ -890,11 +885,7 @@
             '<span class="meta-sep"></span><span>' + plural(linked, "linked layer") + "</span>" +
             (control.pushed ? '<span class="meta-sep"></span><span class="pushed-mark">' + icon("check") + "Published</span>" : "") +
             "</div></div>" +
-            '<div class="detail-actions">' +
-            '<button class="icon-btn" data-action="switch-select-artwork" data-name="' + escAttr(sw.name) + '" aria-label="Select linked artwork" data-tip="Select linked artwork">' + icon("cursor") + "</button>" +
-            '<button class="icon-btn" data-action="focus-control" data-name="' + escAttr(sw.name) + '" aria-label="Show in Effect Controls" data-tip="Show in Effect Controls">' + icon("panel") + "</button>" +
-            '<button class="icon-btn danger" data-action="switch-remove" data-name="' + escAttr(sw.name) + '" aria-label="Remove Switch" data-tip="Remove Switch">' + icon("trash") + "</button>" +
-            "</div></div>";
+            '<div class="detail-actions"><button class="menu-trigger" type="button" data-action="switch-header-menu" data-name="' + escAttr(sw.name) + '" aria-haspopup="menu" aria-label="Switch actions" data-tip="Switch actions">' + icon("more") + "</button></div></div>";
         html += '<div class="detail-toolbar"><div class="segmented" role="group" aria-label="Switch type">' +
             '<button type="button" class="' + (type === "dropdown" ? "active dropdown" : "") + '" data-action="switch-type" data-type="dropdown" data-name="' + escAttr(sw.name) + '">Drop-down</button>' +
             '<button type="button" class="' + (type === "slider" ? "active slider" : "") + '" data-action="switch-type" data-type="slider" data-name="' + escAttr(sw.name) + '">Slider</button>' +
@@ -947,24 +938,20 @@
         return '<div class="control-card readonly-control" data-action="open-essential-control" data-name="' + escAttr(c.name) + '" data-index="' + index + '" tabindex="0" role="button" aria-label="Open ' + escAttr(c.name) + '">' +
             '<div class="type-tile ' + typeClass + '">' + icon(isSlider ? "settings-2" : "joystick") + "</div>" +
             '<div class="control-copy"><div class="control-title-row"><span class="control-name">' + esc(c.name) + '</span><span class="type-chip ' + typeClass + '">' + typeLabel + "</span></div>" +
-            '<div class="control-meta"><span>' + plural(c.labels.length, "item") + '</span><span class="meta-sep"></span><span>Read-only</span></div></div>' +
+            '<div class="control-meta"><span>' + plural(c.labels.length, "item") + "</span></div></div>" +
             "</div>";
     }
     function renderEssentialWorkspace() {
         var e = App.state.essential, controls = e.controls || [];
         var html = '<div class="page">';
         html += '<div class="controller-row">' +
-            '<button class="side-btn" data-action="load-controller-selected" aria-label="Load selected layer" data-tip="Load selected Master Control or Essential precomp">' + icon("corner-down-right") + "</button>" +
             '<section class="controller-card essential-controller">' +
             '<div class="controller-main">' +
             '<div class="app-tile">' + icon("layers") + "</div>" +
             '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge mct">Essential</span></div>' +
-            '<div class="controller-meta"><span>Precomp</span><span class="meta-sep"></span><span>' + esc(e.sourceName || "—") + '</span><span class="meta-sep"></span><span>Read-only</span></div></div>' +
-            '<div class="controller-actions">' +
-            '<button class="icon-btn" data-action="essential-select-layer" aria-label="Select precomp layer" data-tip="Select precomp layer">' + icon("cursor") + "</button>" +
-            "</div></div></section>" +
-            '<button class="side-btn" data-action="new-controller" aria-label="New Master Control" data-tip="New Master Control">' + icon("plus") + "</button>" +
-            "</div>";
+            '<div class="controller-meta"><span>Precomp</span></div></div>' +
+            '<button class="menu-trigger" type="button" data-action="controller-header-menu" data-kind="essential" aria-haspopup="menu" aria-label="Essential precomp actions" data-tip="Precomp actions">' + icon("more") + "</button>" +
+            "</div></section></div>";
         html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
             '<div class="section-tools"><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>";
         html += '<div class="card-list essential-control-list" id="controlList">';
@@ -1028,11 +1015,7 @@
             '<span class="meta-sep"></span><span>' + plural(layerCount, "layer") + "</span>" +
             (control.pushed ? '<span class="meta-sep"></span><span class="pushed-mark">' + icon("check") + "Published</span>" : "") +
             "</div></div>" +
-            '<div class="detail-actions">' +
-            '<button class="icon-btn" data-action="color-select-layers" data-name="' + escAttr(co.name) + '" aria-label="Select linked layers" data-tip="Select linked layers">' + icon("cursor") + "</button>" +
-            '<button class="icon-btn" data-action="focus-control" data-name="' + escAttr(co.name) + '" aria-label="Show in Effect Controls" data-tip="Show in Effect Controls">' + icon("panel") + "</button>" +
-            '<button class="icon-btn danger" data-action="color-remove" data-name="' + escAttr(co.name) + '" aria-label="Remove Color" data-tip="Remove Color">' + icon("trash") + "</button>" +
-            "</div></div>";
+            '<div class="detail-actions"><button class="menu-trigger" type="button" data-action="color-header-menu" data-name="' + escAttr(co.name) + '" aria-haspopup="menu" aria-label="Color actions" data-tip="Color actions">' + icon("more") + "</button></div></div>";
         html += "</div>";
 
         var hsv = rgbToHsv(v.r, v.g, v.b);
@@ -1435,6 +1418,23 @@
             { sep: true },
             { label: "Remove Master Control", icon: "trash", action: "controller-remove", danger: true }
         ]);
+    }
+    function openControllerHeaderMenu(anchor, essential) {
+        var items = [
+            { label: "Load Selected Layer…", icon: "corner-down-right", action: "load-controller-selected" },
+            { label: "New Master Control…", icon: "plus", action: "new-controller" },
+            { sep: true }
+        ];
+        if (essential) {
+            items.push({ label: "Show in Timeline", icon: "cursor", action: "essential-select-layer" });
+            items.push({ label: "Show in Effect Controls", icon: "panel", action: "essential-reveal-layer" });
+        } else {
+            items.push({ label: "Show in Timeline", icon: "cursor", action: "select-controller" });
+            items.push({ label: "Show in Effect Controls", icon: "panel", action: "reveal-controller" });
+            items.push({ sep: true });
+            items.push({ label: "Remove Master Control…", icon: "trash", action: "controller-remove", danger: true });
+        }
+        openMenu(anchor, items);
     }
     function openControllerRename() {
         var ctl = App.state.controller;
@@ -1958,6 +1958,22 @@
             { label: "Remove Switch", icon: "trash", action: "switch-remove", attrs: { name: name }, danger: true }
         ]);
     }
+    function openSwitchHeaderMenu(anchor, name) {
+        openMenu(anchor, [
+            { label: "Select linked artwork", icon: "cursor", action: "switch-select-artwork", attrs: { name: name } },
+            { label: "Show in Effect Controls", icon: "panel", action: "focus-control", attrs: { name: name } },
+            { sep: true },
+            { label: "Remove Switch…", icon: "trash", action: "switch-remove", attrs: { name: name }, danger: true }
+        ]);
+    }
+    function openColorHeaderMenu(anchor, name) {
+        openMenu(anchor, [
+            { label: "Select linked layers", icon: "cursor", action: "color-select-layers", attrs: { name: name } },
+            { label: "Show in Effect Controls", icon: "panel", action: "focus-control", attrs: { name: name } },
+            { sep: true },
+            { label: "Remove Color…", icon: "trash", action: "color-remove", attrs: { name: name }, danger: true }
+        ]);
+    }
     function openColorMenu(anchor, name) {
         openMenu(anchor, [
             { header: "Color" },
@@ -2260,6 +2276,12 @@
             if (res.ok) toastSelected("Precomp layer selected in the Timeline.");
             else if (res.error) toast("error", res.error);
         },
+        "essential-reveal-layer": async function () {
+            var e = App.state && App.state.essential;
+            if (!e) return;
+            var res = await perform("revealLayer", { layerId: e.layerId }, { silent: true, quiet: true });
+            if (res.error) toast("error", res.error);
+        },
         "essential-key": async function (el, e) {
             var ev = e || {};
             var modified = IS_MAC ? !!ev.metaKey : !!ev.ctrlKey;
@@ -2297,6 +2319,9 @@
         },
         "controller-picker": function (el) { openControllerPicker(el); },
         "controller-menu": function (el) { openControllerMenu(el); },
+        "controller-header-menu": function (el) { openControllerHeaderMenu(el, el.getAttribute("data-kind") === "essential"); },
+        "switch-header-menu": function (el) { openSwitchHeaderMenu(el, el.getAttribute("data-name")); },
+        "color-header-menu": function (el) { openColorHeaderMenu(el, el.getAttribute("data-name")); },
         "controller-rename": function () { openControllerRename(); },
         "controller-repair": async function () {
             var res = await perform("repairSelected", {}, { quiet: true });
@@ -3105,6 +3130,17 @@
             var p = parseHost(raw, "poll");
             App.pollFailures = 0;
             if (App.connection !== "ok") updateConnectionFromState();
+            var selected = p.selectedMaster, st = App.state || {};
+            if (selected && selected.id && !st.essential) {
+                var currentId = st.controller ? String(st.controller.id) : "";
+                var token = String(p.comp ? p.comp.id : "") + "|" + String(selected.id);
+                if (String(selected.id) !== currentId && App.autoLoadTried !== token) {
+                    App.autoLoadTried = token;
+                    return switchController(selected.id);
+                }
+            } else if (!selected && App.autoLoadTried) {
+                App.autoLoadTried = null;
+            }
             if (p.signature !== App.lastSig) {
                 App.lastSig = p.signature;
                 return refreshState({ preserveScroll: true, quiet: true });

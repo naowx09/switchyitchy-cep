@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.4 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.4.5 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.4", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.5", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
@@ -547,6 +547,15 @@
         for (var ll = 1; ll <= comp.numLayers; ll++) comp.layer(ll).selected = (comp.layer(ll).name === "SI Master");
         r = call("loadController", {});
         check("loadController loads a selected Master Control", r.ok === true, r.error || r.message);
+        var pollSingle = null;
+        try { pollSingle = eval("(" + SI_poll() + ")"); } catch (pollErr) { pollSingle = null; }
+        check("poll exposes single selected Master Control", !!pollSingle && !!pollSingle.selectedMaster && pollSingle.selectedMaster.name === "SI Master",
+            pollSingle && pollSingle.selectedMaster && pollSingle.selectedMaster.name);
+        for (var mm = 1; mm <= comp.numLayers; mm++) comp.layer(mm).selected = (comp.layer(mm).name === "SI Master" || comp.layer(mm).name === "Arm Left");
+        var pollMulti = null;
+        try { pollMulti = eval("(" + SI_poll() + ")"); } catch (pollErr2) { pollMulti = null; }
+        check("poll ignores multi-selection for auto-load", !!pollMulti && pollMulti.selectedMaster === null,
+            pollMulti && pollMulti.selectedMaster && pollMulti.selectedMaster.name);
         for (var nn = 1; nn <= comp.numLayers; nn++) comp.layer(nn).selected = (comp.layer(nn).name === "Arm Left");
         r = call("loadController", {});
         check("loadController rejects a non-master selection", r.ok === false, r.error || r.message);

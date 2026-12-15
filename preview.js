@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.4_cep_15";
+    var BUILD_ID = "3.4.5_cep_16";
     var rev = 1;
     var essentialMode = null;
     var essentialFixture = {
@@ -163,7 +163,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.4",
+            version: "3.4.5",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
@@ -518,6 +518,7 @@
             case "selectController":
             case "selectLayer":
             case "revealController":
+            case "revealLayer":
             case "focusEffect":
                 return ok({ silent: true });
             case "repairSelected":
