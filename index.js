@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.2";
-    var BUILD_ID = "3.4.2_cep_13";
+    var VERSION = "3.4.3";
+    var BUILD_ID = "3.4.3_cep_14";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -967,7 +967,7 @@
             "</div>";
         html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
             '<div class="section-tools"><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>";
-        html += '<div class="card-list" id="controlList">';
+        html += '<div class="card-list essential-control-list" id="controlList">';
         for (var i = 0; i < controls.length; i++) html += renderEssentialControlCard(controls[i], i);
         html += "</div></div>";
         return html;
@@ -2208,6 +2208,7 @@
             name: ctrl.name,
             propertyIndex: ctrl.propertyIndex,
             type: ctrl.type,
+            effectName: ctrl.effectName,
             count: ctrl.labels.length,
             values: ctrl.values
         }, { quiet: true, silent: true });

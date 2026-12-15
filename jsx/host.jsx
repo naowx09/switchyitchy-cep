@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.2 - CEP host
+ * SWITCHYITCHY 3.4.3 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.2";
+    var VERSION = "3.4.3";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.2_cep_13";
+    var BUILD_ID = "3.4.3_cep_14";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -1419,6 +1419,18 @@ var SI_HOST = (function () {
             return src && src.parentProperty ? src.parentProperty : null;
         } catch (e) { return null; }
     }
+    function layersLinkedToSwitch(comp, controllerName, controlName) {
+        var out = [],
+            layerNeedle = 'thisComp.layer("' + esc(controllerName) + '")',
+            effectNeedle = 'effect("' + esc(controlName) + '")';
+        for (var i = 1; i <= comp.numLayers; i++) {
+            var layer = comp.layer(i), o = layer.property("ADBE Transform Group").property("ADBE Opacity"), x = "";
+            try { x = o && o.expression ? o.expression : ""; } catch (ignoreExpr) { x = ""; }
+            if (x.indexOf("// MINI CHARACTER TOOLKIT") !== 0) continue;
+            if (x.indexOf(layerNeedle) >= 0 && x.indexOf(effectNeedle) >= 0) out.push(layer);
+        }
+        return out;
+    }
     function essentialParamsFrom(prop) {
         var params = null;
         try { if (prop.propertyParameters && prop.propertyParameters.length) params = prop.propertyParameters; } catch (e1) {}
@@ -1592,7 +1604,7 @@ var SI_HOST = (function () {
         var folder = thumbFolder(),
             safe = String(comp.id + "_ESS_" + layerId + "_" + p.name).replace(/[^a-z0-9_-]+/gi, "_"),
             stamp = String(new Date().getTime()) + "_" + Math.floor(Math.random() * 1000000),
-            files = [], dup = null;
+            files = [], dup = null, srcDup = null;
         app.beginUndoGroup("Essential thumbnails");
         try {
             dup = comp.duplicate();
@@ -1611,16 +1623,43 @@ var SI_HOST = (function () {
             }
             if (!dupLayer) throw new Error("The precomp layer could not be found in the thumbnail composition.");
             setSoloOnly(dup, [dupLayer]);
-            var dupGroup = null;
-            try { dupGroup = dupLayer.property("ADBE Layer Overrides"); } catch (ignoreDupGroup) { dupGroup = null; }
-            if (!dupGroup) throw new Error("The thumbnail composition lost its Essential Properties.");
-            var dupProp = null;
-            try { dupProp = dupGroup.property(propertyIndex); } catch (ignoreDupProp) { dupProp = null; }
-            if (!dupProp) throw new Error("The Essential Property could not be found in the thumbnail composition.");
+
+            // For SwitchyItchy rigs, isolate only the artwork layers driven by this
+            // switch inside a duplicated source comp, so other switches' artwork
+            // does not appear in the state thumbnail.
+            var dupProp = null, srcFx = null, linkedLayers = [], switched = false;
+            try {
+                var precompSource = layer.source;
+                if (precompSource && precompSource instanceof CompItem) {
+                    srcDup = precompSource.duplicate();
+                    srcDup.name = "__SI_ESS_SOURCE__";
+                    var srcCtl = controllerLayers(srcDup)[0];
+                    if (srcCtl && p.effectName) {
+                        srcFx = findEffect(srcCtl, p.effectName);
+                        linkedLayers = srcFx ? layersLinkedToSwitch(srcDup, srcCtl.name, p.effectName) : [];
+                        if (srcFx && linkedLayers.length) {
+                            dupLayer.replaceSource(srcDup, true);
+                            setSoloOnly(srcDup, linkedLayers);
+                            switched = true;
+                        }
+                    }
+                }
+            } catch (ignoreSourceSetup) {
+                switched = false;
+                srcFx = null;
+            }
+            if (!switched) {
+                var dupGroup = null;
+                try { dupGroup = dupLayer.property("ADBE Layer Overrides"); } catch (ignoreDupGroup) { dupGroup = null; }
+                if (!dupGroup) throw new Error("The thumbnail composition lost its Essential Properties.");
+                try { dupProp = dupGroup.property(propertyIndex); } catch (ignoreDupProp) { dupProp = null; }
+                if (!dupProp) throw new Error("The Essential Property could not be found in the thumbnail composition.");
+            }
             for (var i = 0; i < count; i++) {
                 var value = values ? values[i] : (type === "slider" ? i : i + 1);
-                try { while (dupProp.numKeys > 0) dupProp.removeKey(dupProp.numKeys); } catch (ignoreKeys) {}
-                try { dupProp.setValue(value); } catch (ignoreValue) { try { dupProp.setValueAtTime(0, value); } catch (ignoreValue2) {} }
+                var targetProp = switched ? srcFx.property(1) : dupProp;
+                try { while (targetProp.numKeys > 0) targetProp.removeKey(targetProp.numKeys); } catch (ignoreKeys) {}
+                try { targetProp.setValue(value); } catch (ignoreValue) { try { targetProp.setValueAtTime(0, value); } catch (ignoreValue2) {} }
                 var path = folder.fsName + "/" + safe + "_" + stamp + "_" + i + ".png",
                     file = new File(path);
                 if (file.exists) file.remove();
@@ -1629,6 +1668,7 @@ var SI_HOST = (function () {
             }
         } finally {
             if (dup) { try { dup.remove(); } catch (ignoreRemove) {} }
+            if (srcDup) { try { srcDup.remove(); } catch (ignoreSourceRemove) {} }
             app.endUndoGroup();
             try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
         }

@@ -1411,6 +1411,7 @@ body.publish-focus .view { padding-top: 14px; }
 .thumb-board .drag-placeholder { height: 236px; min-height: 0; border-radius: 9px; }
 .drag-ghost .switch-card-body-inner { transition: none; }
 .drag-ghost .switch-body-face.front { background: var(--inset); }
+.essential-control-list { gap: 10px; }
 .essential-card {
     position: relative;
     display: flex;

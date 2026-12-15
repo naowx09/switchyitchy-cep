@@ -8,12 +8,13 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.2_cep_13";
+    var BUILD_ID = "3.4.3_cep_14";
     var rev = 1;
     var essentialMode = null;
     var essentialFixture = {
         layerId: 666, layerName: "TestRig", sourceName: "TestRig",
         controls: [
+            { name: "X • AXZ", propertyIndex: 1, type: "dropdown", labels: ["Shape Layer 6", "Shape Layer 4", "Shape Layer 5"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "AXZ" },
             { name: "Master Control 1 • Switch", propertyIndex: 5, type: "dropdown", labels: ["Shape Layer 3", "Shape Layer 2", "Shape Layer 1"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "Switch" }
         ]
     };
@@ -162,7 +163,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.2",
+            version: "3.4.3",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
