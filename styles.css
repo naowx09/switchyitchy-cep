@@ -332,14 +332,14 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 .empty-orb {
     display: grid;
     place-items: center;
-    width: 54px;
-    height: 54px;
-    margin-bottom: 4px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, rgba(107, 220, 255, .22), rgba(51, 158, 255, .10) 55%, rgba(51, 158, 255, .04));
+    width: auto;
+    height: auto;
+    margin-bottom: 2px;
+    background: none;
     color: var(--accent-2);
+    opacity: .9;
 }
-.empty-orb .icon { width: 24px; height: 24px; stroke-width: 1.6; }
+.empty-orb .icon { width: 28px; height: 28px; stroke-width: 1.5; }
 .empty-hero h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
 .empty-hero p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; max-width: 300px; }
 .empty-hero .splash-actions { margin-top: 6px; }
@@ -516,7 +516,7 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 .control-card {
     position: relative;
     display: grid;
-    grid-template-columns: 16px 34px minmax(0, 1fr);
+    grid-template-columns: 34px minmax(0, 1fr);
     align-items: center;
     gap: 9px;
     min-height: 54px;
@@ -531,7 +531,6 @@ textarea.input { height: auto; min-height: 70px; padding: 8px 9px; resize: verti
 .control-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .control-card.dragging { opacity: .3; }
 .control-card.missing { border-style: dashed; opacity: .8; }
-.control-card.readonly-control { grid-template-columns: 34px minmax(0, 1fr); }
 .readonly-control .control-name { cursor: default; }
 .readonly-control .control-name:hover { color: var(--text); }
 .grip {
@@ -1179,8 +1178,10 @@ body.is-dragging .insert-hit { pointer-events: none; opacity: 0 !important; }
 .modal.locked { pointer-events: none; opacity: .86; }
 .modal.locked .modal-foot { opacity: .55; }
 .detail-icon.swatch { border-color: rgba(255, 255, 255, .16); }
+.pushed-mark { display: inline-flex; align-items: center; gap: 4px; line-height: 1; vertical-align: middle; }
+.pushed-mark .icon { width: 12px; height: 12px; flex: 0 0 auto; }
 .detail-sub .pushed-mark { display: inline-flex; align-items: center; gap: 2px; color: var(--success); font-weight: 600; }
-.detail-sub .pushed-mark .icon { width: 10px; height: 10px; }
+.detail-sub .pushed-mark .icon { width: 10px; height: 10px; flex: 0 0 auto; }
 .publish-row .btn { height: 24px; padding: 0 7px; font-size: 9px; }
 .publish-tile.swatch { display: grid; }
 .publish-tile.swatch span { width: 100%; height: 100%; border-radius: 5px; }
@@ -1414,7 +1415,7 @@ body.publish-focus .view { padding-top: 14px; }
     position: relative;
     display: flex;
     flex-direction: column;
-    height: 206px;
+    height: 236px;
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 9px;

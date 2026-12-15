@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.1";
-    var BUILD_ID = "3.4.1_cep_12";
+    var VERSION = "3.4.2";
+    var BUILD_ID = "3.4.2_cep_13";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -597,7 +597,6 @@
             actionsHtml += '<button class="icon-btn' + actions[a][3] + '" data-action="' + actions[a][0] + '" data-name="' + escapeAttr(c.name) + '" data-kind="' + escapeAttr(c.kind) + '" aria-label="' + escapeAttr(actions[a][2]) + '" data-tip="' + escapeAttr(actions[a][2]) + '">' + icon(actions[a][1]) + "</button>";
         }
         return '<div class="control-card" data-action="open-control" data-name="' + escapeAttr(c.name) + '" data-kind="' + escapeAttr(c.kind) + '" data-index="' + index + '" tabindex="0" role="button" aria-label="Open ' + escapeAttr(c.name) + '">' +
-            '<span class="grip" data-drag-handle data-kind="control" data-index="' + index + '" data-name="' + escapeAttr(c.name) + '" role="button" aria-label="Reorder ' + escapeAttr(c.name) + '" tabindex="-1">' + icon("grip", "icon-grip") + "</span>" +
             tile +
             '<div class="control-copy"><div class="control-title-row"><button class="control-name" data-action="inline-rename" data-rename-kind="' + (isColor ? "color" : "switch") + '" data-name="' + escapeAttr(c.name) + '" data-value="' + escapeAttr(c.name) + '" title="Click to rename">' + escapeHtml(c.name) + "</button>" +
             '<span class="type-chip ' + typeClass + '">' + typeLabel + "</span></div>" +
@@ -963,7 +962,6 @@
             '<div class="controller-meta"><span>Precomp</span><span class="meta-sep"></span><span>' + esc(e.sourceName || "—") + '</span><span class="meta-sep"></span><span>Read-only</span></div></div>' +
             '<div class="controller-actions">' +
             '<button class="icon-btn" data-action="essential-select-layer" aria-label="Select precomp layer" data-tip="Select precomp layer">' + icon("cursor") + "</button>" +
-            '<button class="icon-btn" data-action="exit-essential" aria-label="Exit Essential mode" data-tip="Exit Essential mode">' + icon("x") + "</button>" +
             "</div></div></section>" +
             '<button class="side-btn" data-action="new-controller" aria-label="New Master Control" data-tip="New Master Control">' + icon("plus") + "</button>" +
             "</div>";
@@ -2258,15 +2256,6 @@
             var res = await perform("selectLayer", { layerId: e.layerId }, { silent: true, quiet: true });
             if (res.ok) toastSelected("Precomp layer selected in the Timeline.");
             else if (res.error) toast("error", res.error);
-        },
-        "exit-essential": async function () {
-            var res = await perform("exitEssential", {}, { quiet: true, silent: true });
-            if (res.ok) {
-                App.page = "workspace";
-                App.detail = null;
-                App.expanded = {};
-                render({ preserveScroll: false });
-            } else if (res.error) toast("error", res.error);
         },
         "essential-key": async function (el, e) {
             var ev = e || {};

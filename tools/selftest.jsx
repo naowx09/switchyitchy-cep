@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.1 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.4.2 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.1", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.2", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
