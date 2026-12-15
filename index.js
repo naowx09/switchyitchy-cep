@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.11";
-    var BUILD_ID = "3.4.11_cep_22";
+    var VERSION = "3.4.12";
+    var BUILD_ID = "3.4.12_cep_23";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -1479,7 +1479,7 @@
                     attrs += " data-" + k + '="' + escAttr(it.attrs[k]) + '"';
                 }
             }
-            html += '<button type="button" class="menu-item' + (it.danger ? " danger" : "") + '" role="menuitem" data-action="' + escAttr(it.action) + '"' + attrs + ">" +
+            html += '<button type="button" class="menu-item' + (it.danger ? " danger" : "") + (it.accent ? " accent" : "") + '" role="menuitem" data-action="' + escAttr(it.action) + '"' + attrs + ">" +
                 icon(it.icon || "more") + "<span>" + esc(it.label) + "</span></button>";
         }
         menu.innerHTML = html;
@@ -1599,7 +1599,6 @@
         var items = [
             { label: "Load Selected Layer…", icon: "corner-down-right", action: "load-controller-selected" },
             { label: "New Master Control…", icon: "plus", action: "new-controller" },
-            { label: "Publish to Essential Graphics…", icon: "upload", action: "publish-page" },
             { sep: true }
         ];
         if (essential) {
@@ -1608,6 +1607,8 @@
         } else {
             items.push({ label: "Show in Timeline", icon: "cursor", action: "select-controller" });
             items.push({ label: "Show in Effect Controls", icon: "panel", action: "reveal-controller" });
+            items.push({ sep: true });
+            items.push({ label: "Publish to Essential Graphics…", icon: "upload", action: "publish-page", accent: true });
             items.push({ sep: true });
             items.push({ label: "Remove Master Control…", icon: "trash", action: "controller-remove", danger: true });
         }
@@ -2548,7 +2549,7 @@
             if (!App.liveKey && !modified) return;
             var res = await perform("keySwitch", { name: name, index: index }, { quiet: true, silent: true });
             if (res.ok) {
-                flashKeyedCard(el.closest ? el.closest(".switch-card") : null);
+                flashKeyedCard(el.closest ? el.closest(".switch-card, .thumb-list-item") : null);
                 toast("success", (res.res && res.res.message) || "Keyed at the playhead.");
             } else if (res.error) toast("error", res.error);
         },
