@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.5_cep_16";
+    var BUILD_ID = "3.4.6_cep_17";
     var rev = 1;
     var essentialMode = null;
     var essentialFixture = {
@@ -163,7 +163,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.5",
+            version: "3.4.6",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,

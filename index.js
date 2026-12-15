@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.5";
-    var BUILD_ID = "3.4.5_cep_16";
+    var VERSION = "3.4.6";
+    var BUILD_ID = "3.4.6_cep_17";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -46,6 +46,7 @@
         'arrow-up': '<path d="m18 15-6-6-6 6"/>',
         'arrow-down': '<path d="m6 9 6 6 6-6"/>',
         lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        unlock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/>',
         external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
         target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
         file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>',
@@ -221,6 +222,8 @@
         lastSig: null,
         lastHtml: null,
         autoLoadTried: null,
+        lockId: null,
+        lastControllerId: null,
         busyTimer: null,
         inlineEditing: false,
         colorDrag: null,
@@ -311,6 +314,7 @@
             toast("error", "Panel and host versions do not match. Reinstall SwitchyItchy.", 9000);
         }
         App.state = state;
+        if (App.lockId && (!state.controller || state.essential || String(state.controller.id) !== String(App.lockId))) App.lockId = null;
         if (state.controller && state.controller.id) {
             try { localStorage.setItem("si.controller", state.controller.id); } catch (e) {}
         }
@@ -435,6 +439,11 @@
         else if (opts.preserveScroll) view.scrollTop = previousScroll;
         else view.scrollTop = 0;
         applySearchFilter();
+        var activeControllerId = App.state && App.state.controller ? String(App.state.controller.id) : null;
+        if (activeControllerId !== App.lastControllerId) {
+            App.lastControllerId = activeControllerId;
+            if (activeControllerId && !(App.state && App.state.essential)) setTimeout(flashControllerLoaded, 0);
+        }
         if (App.pendingFocus) {
             var focusEl = $(App.pendingFocus);
             App.pendingFocus = null;
@@ -546,6 +555,7 @@
             plural(ctl.colorCount, "color"),
             plural(ctl.linkedLayerCount, "linked layer")
         ];
+        var locked = !!App.lockId && String(App.lockId) === String(ctl.id);
         return '<div class="controller-row">' +
             '<section class="controller-card">' +
             '<div class="controller-main">' +
@@ -557,7 +567,10 @@
             "</div>" +
             '<div class="controller-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join('<span class="meta-sep"></span>') + "</div>" +
             "</div>" +
+            '<div class="controller-header-actions">' +
+            '<button class="menu-trigger' + (locked ? " locked" : "") + '" type="button" data-action="toggle-controller-lock" aria-label="' + (locked ? "Unlock panel from " : "Lock panel to ") + escapeAttr(ctl.name) + '" data-tip="' + (locked ? "Locked to " + escapeAttr(ctl.name) : "Lock panel to this Master Control") + '">' + icon(locked ? "lock" : "unlock") + "</button>" +
             '<button class="menu-trigger" type="button" data-action="controller-header-menu" data-kind="local" aria-haspopup="menu" aria-label="Master Control actions" data-tip="Master Control actions">' + icon("more") + "</button>" +
+            "</div>" +
             "</div></section></div>";
     }
 
@@ -779,6 +792,20 @@
         card.classList.add("keyed-flash");
         setTimeout(function () { if (card) card.classList.remove("keyed-flash"); }, 650);
     }
+    var loadedFlashTimer = null;
+    function flashControllerLoaded() {
+        var card = document.querySelector(".controller-row .controller-card");
+        if (!card || card.classList.contains("essential-controller")) return;
+        if (loadedFlashTimer) clearTimeout(loadedFlashTimer);
+        card.classList.remove("loaded-flash");
+        void card.offsetWidth;
+        card.classList.add("loaded-flash");
+        loadedFlashTimer = setTimeout(function () {
+            loadedFlashTimer = null;
+            var current = document.querySelector(".controller-row .controller-card");
+            if (current) current.classList.remove("loaded-flash");
+        }, 1250);
+    }
     function keyModLabel() { return IS_MAC ? "Cmd" : "Ctrl"; }
     function keyHintText() {
         return App.liveKey
@@ -950,7 +977,9 @@
             '<div class="app-tile">' + icon("layers") + "</div>" +
             '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge mct">Essential</span></div>' +
             '<div class="controller-meta"><span>Precomp</span></div></div>' +
+            '<div class="controller-header-actions">' +
             '<button class="menu-trigger" type="button" data-action="controller-header-menu" data-kind="essential" aria-haspopup="menu" aria-label="Essential precomp actions" data-tip="Precomp actions">' + icon("more") + "</button>" +
+            "</div>" +
             "</div></section></div>";
         html += '<div class="section-head"><span class="section-title">Controls</span><span class="count-pill">' + controls.length + "</span>" +
             '<div class="section-tools"><span class="pushed-mark">' + icon("lock") + "Read-only</span></div></div>";
@@ -1435,6 +1464,24 @@
             items.push({ label: "Remove Master Control…", icon: "trash", action: "controller-remove", danger: true });
         }
         openMenu(anchor, items);
+    }
+    function confirmLockedControllerChange(actionText, onConfirm) {
+        var ctl = App.state && App.state.controller;
+        if (!ctl || !App.lockId) { onConfirm(); return; }
+        openModal({
+            title: "Panel Locked",
+            body: '<p class="modal-message">Panel is locked to “' + esc(ctl.name) + '”. ' + esc(actionText) + "</p>",
+            footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
+                '<button class="btn primary" data-mact="submit">Unlock & Continue</button>',
+            actions: {
+                submit: function () {
+                    App.lockId = null;
+                    App.autoLoadTried = null;
+                    closeModal();
+                    return onConfirm();
+                }
+            }
+        });
     }
     function openControllerRename() {
         var ctl = App.state.controller;
@@ -2245,15 +2292,36 @@
     var ACTIONS = {
         "retry-boot": function () { boot(); },
         "refresh-state": function () { refreshState({ preserveScroll: true }); },
-        "new-controller": function () { openNewController(); },
-        "adopt-controller": function () { openAdopt(); },
+        "new-controller": function () {
+            confirmLockedControllerChange("Creating another Master Control will unlock the panel. Continue?", openNewController);
+        },
+        "adopt-controller": function () {
+            confirmLockedControllerChange("Using the selected layer as a Master Control will unlock the panel. Continue?", openAdopt);
+        },
         "load-controller": function (el) { switchController(el.getAttribute("data-id")); },
-        "load-controller-selected": async function () {
-            var res = await perform("loadController", {}, { silent: true, quiet: true });
-            if (res.ok) {
-                toast("success", (res.res && res.res.message) || "Master Control loaded.");
-                render({ preserveScroll: true });
-            } else if (res.error) toast("error", res.error);
+        "load-controller-selected": function () {
+            confirmLockedControllerChange("Loading another Master Control will unlock the panel. Continue?", async function () {
+                var res = await perform("loadController", {}, { silent: true, quiet: true });
+                if (res.ok) {
+                    toast("success", (res.res && res.res.message) || "Master Control loaded.");
+                    render({ preserveScroll: true });
+                    flashControllerLoaded();
+                } else if (res.error) toast("error", res.error);
+            });
+        },
+        "toggle-controller-lock": function () {
+            var ctl = App.state && App.state.controller;
+            if (!ctl) return;
+            if (App.lockId && String(App.lockId) === String(ctl.id)) {
+                App.lockId = null;
+                App.autoLoadTried = null;
+                toast("info", "Panel unlocked.");
+            } else {
+                App.lockId = ctl.id;
+                App.autoLoadTried = null;
+                toast("success", "Panel locked to “" + ctl.name + "”.");
+            }
+            render({ preserveScroll: true });
         },
         "inline-rename": function (el) { startInlineRename(el); },
         "toggle-live-key": function () {
@@ -3134,7 +3202,7 @@
             if (selected && selected.id && !st.essential) {
                 var currentId = st.controller ? String(st.controller.id) : "";
                 var token = String(p.comp ? p.comp.id : "") + "|" + String(selected.id);
-                if (String(selected.id) !== currentId && App.autoLoadTried !== token) {
+                if (!App.lockId && String(selected.id) !== currentId && App.autoLoadTried !== token) {
                     App.autoLoadTried = token;
                     return switchController(selected.id);
                 }
