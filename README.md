@@ -17,24 +17,12 @@ Instead of digging through layers and effect properties, you get a clean set of 
 ## Install
 
 1. Quit After Effects.
-2. Download the latest `SwitchyItchy-*.zxp` from the [Releases page](https://github.com/naowx09/switchyitchy-cep/releases/latest).
-3. Double-click the downloaded package to install it.
-4. Open After Effects, then choose **Window → Extensions → SwitchyItchy**.
+2. Install [ZXP Installer](https://aescripts.com/learn/zxp-installer/) from aescripts.
+3. Download the latest `SwitchyItchy-*.zxp` from the [Releases page](https://github.com/naowx09/switchyitchy-cep/releases/latest).
+4. Drag the downloaded `.zxp` file into ZXP Installer to install it.
+5. Open After Effects, then choose **Window → Extensions → SwitchyItchy**.
 
-The package is signed with a local self-signed certificate (`CN=SwitchyItchy`), not an Adobe-trusted certificate. If After Effects refuses to load it, enable CEP debug mode, restart After Effects, and try again:
-
-```sh
-defaults write com.adobe.CSXS.11 PlayerDebugMode 1
-defaults write com.adobe.CSXS.12 PlayerDebugMode 1
-```
-
-On macOS, if double-clicking does not install the package, use Adobe's Unified Plugin Installer Agent:
-
-```sh
-"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install "/path/to/SwitchyItchy-3.4.13.zxp"
-```
-
-The same package works on both Windows and macOS.
+The same package works on both Windows and macOS. If the extension doesn't appear straight away, restart After Effects.
 
 ## Quick start
 
