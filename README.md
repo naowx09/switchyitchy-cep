@@ -43,7 +43,8 @@ The same package works on both Windows and macOS.
 3. Select artwork layers and add a **Switch**. Choose dropdown or slider and give each state a clear name.
 4. Add a **Color** and link the fills or strokes you want to control.
 5. Key a control with **Ctrl/Cmd+click**, or turn on **Live key** and click a tile.
-6. Use **Publish to Essential Graphics** when you want to expose controls in a precomp.
+6. **Double-click** a Switch item to switch to it without adding a key; switching and keying both reveal the control in the Timeline.
+7. Use **Publish to Essential Graphics** when you want to expose controls in a precomp.
 
 ## Requirements
 
@@ -58,6 +59,10 @@ Metadata and expressions remain compatible with SwitchyItchy 2.9.1.
 SwitchyItchy checks the public GitHub release feed when the panel opens and periodically while it is running. If a newer version is available, a slim green bar appears above the workspace with a link to the release page.
 
 Updates are not installed automatically. Download the latest package from the release page and install it normally.
+
+## Credits
+
+- Wordmark: Grape Soda by jeti ([fontenddev.com](https://fontenddev.com/fonts/grape-soda)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted to flat two-tone SVG outlines; the font file is not bundled.
 
 ## Development
 

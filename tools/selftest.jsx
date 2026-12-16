@@ -281,18 +281,51 @@
         check("dropdown item label updated", vt === "" || vt.indexOf("Arm Middle") >= 0, vt);
 
         section("Artwork move and keying");
+        check("Timeline reveal commands available", app.findMenuCommandId("Reveal Properties with Keyframes") > 0 && app.findMenuCommandId("Reveal All Modified Properties") > 0);
         r = call("moveArtwork", { name: "Look", from: 0, to: 1, layerId: A.layer.id });
         check("moveArtwork ok", r.ok === true, r.error);
         check("moved artwork targets the new item", opExpr(A.layer).indexOf("choice == 2") > 0, opExpr(A.layer).replace(/\n/g, " "));
         r = call("moveArtwork", { name: "Look", from: 1, to: 0, layerId: A.layer.id });
         check("moveArtwork back ok", r.ok === true && opExpr(A.layer).indexOf("choice == 1") > 0, r.error);
-        var keyedBefore = ctl.effect("Look").property(1).value;
+        function propSelectedInTimeline(layer, prop) {
+            var layers = comp.selectedLayers || [];
+            if (layers.length !== 1 || layers[0].id !== layer.id) return false;
+            var sps = layers[0].selectedProperties || [];
+            for (var k = 0; k < sps.length; k++) {
+                try { if (sps[k].name === prop.name && String(sps[k].matchName) === String(prop.matchName)) return true; } catch (ig) {}
+            }
+            return false;
+        }
+        var lookProp = ctl.effect("Look").property(1);
+        var keyedBefore = lookProp.value;
         comp.time = 2;
         r = call("keySwitch", { name: "Look", index: 1 });
         check("keySwitch ok", r.ok === true, r.error);
-        check("keySwitch adds a keyframe", ctl.effect("Look").property(1).numKeys === 1, ctl.effect("Look").property(1).numKeys);
-        try { ctl.effect("Look").property(1).removeKey(1); } catch (ignoreKey) {}
-        try { ctl.effect("Look").property(1).setValue(keyedBefore); } catch (ignoreRestore) {}
+        check("keySwitch adds a keyframe", lookProp.numKeys === 1, lookProp.numKeys);
+        check("keySwitch selects controller layer", comp.selectedLayers.length === 1 && comp.selectedLayers[0].id === ctl.id, comp.selectedLayers.length);
+        check("keySwitch reveals property in Timeline", propSelectedInTimeline(ctl, lookProp));
+        try { lookProp.removeKey(1); } catch (ignoreKey) {}
+        try { lookProp.setValue(keyedBefore); } catch (ignoreRestore) {}
+        comp.time = 0;
+        r = call("setSwitch", { name: "Look", index: 1 });
+        check("setSwitch ok", r.ok === true, r.error);
+        check("setSwitch changes value", Number(lookProp.value) === 2, lookProp.value);
+        check("setSwitch adds no keyframe", lookProp.numKeys === 0, lookProp.numKeys);
+        check("setSwitch selects controller layer", comp.selectedLayers.length === 1 && comp.selectedLayers[0].id === ctl.id, comp.selectedLayers.length);
+        check("setSwitch reveals property in Timeline", propSelectedInTimeline(ctl, lookProp));
+        r = call("setSwitch", { name: "Look", index: 0 });
+        check("setSwitch back ok", r.ok === true && Number(lookProp.value) === 1, r.error || lookProp.value);
+        comp.time = 2;
+        r = call("keySwitch", { name: "Look", index: 1 });
+        check("keySwitch for keyed test ok", r.ok === true, r.error);
+        comp.time = 0;
+        r = call("setSwitch", { name: "Look", index: 2 });
+        check("setSwitch refuses when keyed elsewhere", r.ok === false && !!r.error && lookProp.numKeys === 1, r.error || lookProp.numKeys);
+        comp.time = 2;
+        r = call("setSwitch", { name: "Look", index: 2 });
+        check("setSwitch updates existing key at playhead", r.ok === true && lookProp.numKeys === 1 && Number(lookProp.value) === 3, r.error || (lookProp.numKeys + "/" + lookProp.value));
+        try { lookProp.removeKey(1); } catch (ignoreKey2) {}
+        try { lookProp.setValue(keyedBefore); } catch (ignoreRestore2) {}
         comp.time = 0;
         r = call("renderSwitchThumbnails", { name: "Look", index: 0 });
         check("renderSwitchThumbnails ok", r.ok === true, r.error);
@@ -326,6 +359,14 @@
         check("linked fill follows master", sameColor(fillVal(A.color), [0.1, 0.5, 0.9]), fillVal(A.color));
         check("alpha preserved", near(fillVal(A.color)[3], 1, 0.01), fillVal(A.color)[3]);
 
+        section("Live color preview");
+        r = call("setColorLive", { name: "Skin", r: 0.2, g: 0.4, b: 0.6 });
+        check("setColorLive ok", r.ok === true, r.error);
+        check("master color updates live", sameColor(skin.property(1).value, [0.2, 0.4, 0.6]), skin.property(1).value);
+        check("linked fill follows live color", sameColor(fillVal(A.color), [0.2, 0.4, 0.6]), fillVal(A.color));
+        r = call("setColor", { name: "Skin", r: 0.1, g: 0.5, b: 0.9 });
+        check("restore master color ok", r.ok === true, r.error);
+
         section("Paste Color to Shape Layer");
         for (var sl = 1; sl <= comp.numLayers; sl++) {
             try { comp.layer(sl).selected = false; } catch (ignoreSel) {}
@@ -357,13 +398,25 @@
         section("Publish to Essential Graphics");
         target = app.project.items.addComp("SI TARGET", 640, 480, 1, 5, 25);
         created.push(target);
-        r = call("publish", { targetId: target.id, all: true });
+        var targetKey = String(target.id);
+        r = call("publish", { targetId: targetKey, all: true });
+        check("publish to other comp asks confirmation", r.ok === false && r.code === "CONFIRM" && r.confirmLabel === "Push to Target", r.code || r.error || r.message);
+        r = call("publish", { targetId: targetKey, all: true, force: true });
         check("publish all ok", r.ok === true, r.error);
         check("essential registry populated", essentialRegistry(ctl).length >= 2, essentialRegistry(ctl).join(","));
-        var again = call("publish", { targetId: target.id, all: true });
+        var again = call("publish", { targetId: targetKey, all: true, force: true });
         check("second publish reports already pushed", again.ok === true && String(again.message).indexOf("already") >= 0, again.message || again.error);
-        r = call("publishStatus", { targetId: target.id });
+        r = call("publishStatus", { targetId: targetKey });
         check("publishStatus ok", r.ok === true, r.error);
+        check("publishStatus reports selected target comp", !!(r.target && String(r.target.id) === targetKey && r.target.isActive === false), r.target ? (r.target.id + "/" + r.target.isActive) : "null");
+        check("target comp received essential properties", (function () {
+            var probeComp = app.project.items.addComp("SI TARGET PROBE", 640, 480, 1, 5, 25);
+            created.push(probeComp);
+            var probeLayer = probeComp.layers.add(target);
+            var go = null;
+            try { go = probeLayer.property("ADBE Layer Overrides"); } catch (ignoreGo) { go = null; }
+            return !!(go && go.numProperties > 0);
+        })());
 
         section("Remove Item");
         r = call("removeItem", { name: "Look", index: 0, force: true });

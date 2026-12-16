@@ -8,14 +8,15 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.12_cep_23";
+    var BUILD_ID = "3.4.12_cep_30";
     var rev = 1;
     var essentialMode = null;
     var essentialFixture = {
         layerId: 666, layerName: "TestRig", sourceName: "TestRig",
         controls: [
             { name: "X • AXZ", propertyIndex: 1, type: "dropdown", labels: ["Shape Layer 6", "Shape Layer 4", "Shape Layer 5"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "AXZ" },
-            { name: "Master Control 1 • Switch", propertyIndex: 5, type: "dropdown", labels: ["Shape Layer 3", "Shape Layer 2", "Shape Layer 1"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "Switch" }
+            { name: "Master Control 1 • Switch", propertyIndex: 5, type: "dropdown", labels: ["Shape Layer 3", "Shape Layer 2", "Shape Layer 1"], values: [1, 2, 3], currentIndex: 0, currentValue: 1, effectName: "Switch" },
+            { name: "Skin Tone", propertyIndex: 3, type: "color", labels: [], values: [], currentIndex: 0, currentValue: null, color: [0.9098, 0.6902, 0.5412, 1], hex: "#E8B08A", effectName: "Skin Tone", controllerName: "Character Control" }
         ]
     };
 
@@ -82,6 +83,12 @@
             { id: 3, name: "Lower Thirds", active: false, controllerComp: false }
         ]
     };
+
+    var publishedByTarget = {};
+    function findTargetById(id) {
+        for (var ti = 0; ti < state.targets.length; ti++) if (String(state.targets[ti].id) === String(id)) return state.targets[ti];
+        return null;
+    }
 
     var fullSelection = {
         visible: true,
@@ -334,8 +341,46 @@
                 essentialMode = null;
                 bump();
                 return ok({ message: "Exited Essential Properties." });
-            case "keyEssential":
+            case "setEssentialSwitch": {
+                var sesCtl = null;
+                for (i = 0; i < essentialFixture.controls.length; i++) {
+                    if (essentialFixture.controls[i].propertyIndex === parseInt(payload.propertyIndex, 10) && essentialFixture.controls[i].type !== "color") { sesCtl = essentialFixture.controls[i]; break; }
+                }
+                if (!sesCtl) return fail("Switch not found.");
+                bump();
+                return ok({ message: "Switched to “" + (payload.label || "Option") + "”." });
+            }
+            case "keyEssential": {
+                if (payload.type === "color" && payload.color && payload.color.length) {
+                    for (i = 0; i < essentialFixture.controls.length; i++) {
+                        var keCtl = essentialFixture.controls[i];
+                        if (keCtl.type === "color" && keCtl.propertyIndex === parseInt(payload.propertyIndex, 10)) {
+                            keCtl.color = payload.color.slice(0, 4);
+                            if (keCtl.color.length < 4) keCtl.color.push(1);
+                            keCtl.hex = "#" + [0, 1, 2].map(function (ci) { var n = Math.round(Math.max(0, Math.min(1, Number(keCtl.color[ci]) || 0)) * 255).toString(16).toUpperCase(); return n.length < 2 ? "0" + n : n; }).join("");
+                        }
+                    }
+                    bump();
+                }
                 return ok({ message: "Keyed “" + (payload.label || "Option") + "” at the playhead." });
+            }
+            case "setEssentialColor": {
+                var secCtl = null;
+                for (i = 0; i < essentialFixture.controls.length; i++) {
+                    if (essentialFixture.controls[i].type === "color" && essentialFixture.controls[i].propertyIndex === parseInt(payload.propertyIndex, 10)) { secCtl = essentialFixture.controls[i]; break; }
+                }
+                if (!secCtl) return fail("That Essential Property is no longer available.");
+                var secRaw = payload.color && payload.color.length ? payload.color : [0.5, 0.5, 0.5, 1];
+                secCtl.color = [
+                    Math.max(0, Math.min(1, Number(secRaw[0]) || 0)),
+                    Math.max(0, Math.min(1, Number(secRaw[1]) || 0)),
+                    Math.max(0, Math.min(1, Number(secRaw[2]) || 0)),
+                    secRaw.length > 3 ? Math.max(0, Math.min(1, Number(secRaw[3]) || 0)) : 1
+                ];
+                secCtl.hex = "#" + [0, 1, 2].map(function (ci) { var n = Math.round(secCtl.color[ci] * 255).toString(16).toUpperCase(); return n.length < 2 ? "0" + n : n; }).join("");
+                bump();
+                return ok({ silent: true, color: secCtl.color, hex: secCtl.hex });
+            }
             case "renderEssentialThumbnails": {
                 var essColors = ["#ffffff", "#7aef77", "#7790ef"];
                 var essFiles = [];
@@ -359,6 +404,14 @@
             }
             case "keySwitch":
                 return ok({ message: "Keyed “Item” at the playhead." });
+            case "setSwitch": {
+                var sset = findSwitch(payload.name);
+                if (!sset) return fail("Switch not found.");
+                var si = parseInt(payload.index, 10);
+                if (isNaN(si) || si < 0 || si >= sset.labels.length) return fail("Item not found.");
+                bump();
+                return ok({ message: "Switched to “" + sset.labels[si] + "”." });
+            }
             case "moveArtwork": {
                 sw = findSwitch(payload.name);
                 if (!sw) return fail("Switch not found.");
@@ -485,6 +538,19 @@
                 bump();
                 return ok({ message: "Master color updated." });
             }
+            case "setColorLive": {
+                co = findColor(payload.name);
+                if (!co) return fail("Color not found.");
+                var slc = [Number(payload.r), Number(payload.g), Number(payload.b), 1];
+                co.color = slc;
+                co.hex = "#" + [payload.r, payload.g, payload.b].map(function (v) {
+                    var n = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase();
+                    return n.length < 2 ? "0" + n : n;
+                }).join("");
+                for (i = 0; i < state.controls.length; i++) if (state.controls[i].kind === "color" && state.controls[i].name === payload.name) state.controls[i].hex = co.hex;
+                bump();
+                return ok({ silent: true, color: slc, hex: co.hex });
+            }
             case "renameColor": {
                 co = findColor(payload.name);
                 if (!co) return fail("Color not found.");
@@ -542,18 +608,21 @@
                 bump();
                 return ok({ message: "Removed Master Control." });
             case "publishStatus": {
+                var psTid = payload.targetId ? String(payload.targetId) : String(state.comp.id);
+                var psTgt = findTargetById(psTid) || state.targets[0];
                 var entries = state.controls.map(function (c) {
+                    var isPushed = !!publishedByTarget[psTid + "|" + c.name] || (psTid === String(state.comp.id) && !!c.pushed);
                     return {
                         name: c.name, kind: c.kind === "color" ? "Color" : "Switch",
                         type: c.type === "slider" ? "Slider" : c.type === "color" ? "Color" : "Dropdown",
                         key: "Effect:" + c.effectIndex, effectIndex: c.effectIndex, matchName: c.matchName,
-                        pushed: !!c.pushed, canPush: true
+                        pushed: isPushed, canPush: true
                     };
                 });
                 var pushedCount = entries.filter(function (e) { return e.pushed; }).length;
                 return okPlain({
                     includeState: false,
-                    target: { id: 1, name: "Character", isActive: true },
+                    target: { id: psTgt.id, name: psTgt.name, isActive: psTid === String(state.comp.id) },
                     targets: clone(state.targets),
                     entries: entries,
                     pushedCount: pushedCount,
@@ -562,10 +631,23 @@
                 });
             }
             case "publish": {
-                if (payload.all) state.controls.forEach(function (c) { c.pushed = true; });
-                else state.controls.forEach(function (c) { if (c.name === payload.name) c.pushed = true; });
+                var pubTid = payload.targetId ? String(payload.targetId) : String(state.comp.id);
+                var pubTgt = findTargetById(pubTid) || state.targets[0];
+                if (!payload.force && pubTid !== String(state.comp.id)) {
+                    return confirm("The target composition “" + pubTgt.name + "” is not the current composition (“" + state.comp.name + "”). Push these controls to “" + pubTgt.name + "” instead?", "Push to Target");
+                }
+                var pubCount = 0;
+                state.controls.forEach(function (c) {
+                    if (!payload.all && c.name !== payload.name) return;
+                    var pKey = pubTid + "|" + c.name;
+                    var pAlready = !!publishedByTarget[pKey] || (pubTid === String(state.comp.id) && !!c.pushed);
+                    if (pAlready) return;
+                    publishedByTarget[pKey] = true;
+                    if (pubTid === String(state.comp.id)) c.pushed = true;
+                    pubCount++;
+                });
                 bump();
-                return ok({ message: payload.all ? "Pushed all eligible controls to Essential Graphics." : "Pushed “" + payload.name + "” to Essential Graphics." });
+                return ok({ message: pubCount ? (payload.all ? "Pushed all eligible controls to Essential Graphics." : "Pushed “" + payload.name + "” to Essential Graphics.") : "All eligible controls are already pushed." });
             }
             case "openInEG":
                 return ok({ silent: true });

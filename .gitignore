@@ -4,3 +4,6 @@ certificate/*.p12
 tools/selftest.log
 .DS_Store
 __MACOSX/
+
+# Mockup fonts (TT Dott trial is evaluation-only; do not commit)
+mockups/fonts/

@@ -11,7 +11,7 @@ var SI_HOST = (function () {
 
     var VERSION = "3.4.12";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.12_cep_23";
+    var BUILD_ID = "3.4.12_cep_30";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -273,7 +273,7 @@ var SI_HOST = (function () {
         if (id === null || id === undefined) return null;
         for (var i = 1; i <= app.project.numItems; i++) {
             var item = app.project.item(i);
-            try { if (item && item.id === id) return item; } catch (ignore) {}
+            try { if (item && String(item.id) === String(id)) return item; } catch (ignore) {}
         }
         return null;
     }
@@ -1468,7 +1468,12 @@ var SI_HOST = (function () {
                 if (registry[r].name === effectName) { regEntry = registry[r]; break; }
             }
             var type = null, labels = [];
-            if (regEntry) {
+            var colorFlag = false;
+            try { if (prop.propertyValueType === PropertyValueType.COLOR) colorFlag = true; } catch (ignorePvt) {}
+            try { if (sourceEffect && String(sourceEffect.matchName || "") === "ADBE Color Control") colorFlag = true; } catch (ignoreColorFx) {}
+            if (colorFlag) {
+                type = "color";
+            } else if (regEntry) {
                 type = regEntry.type === "slider" ? "slider" : "dropdown";
                 labels = regEntry.labels.slice(0);
             } else {
@@ -1497,11 +1502,12 @@ var SI_HOST = (function () {
                     }
                 }
             }
-            if (!type || !labels.length) continue;
+            if (!type) continue;
+            if (type !== "color" && !labels.length) continue;
             var values = [];
             if (type === "dropdown") {
                 for (var dv = 0; dv < labels.length; dv++) values.push(dv + 1);
-            } else {
+            } else if (type === "slider") {
                 var base = 0;
                 if (!regEntry) { try { base = Math.round(prop.minValue); } catch (ignoreBase) { base = 0; } }
                 for (var lv = 0; lv < labels.length; lv++) values.push(base + lv);
@@ -1523,7 +1529,7 @@ var SI_HOST = (function () {
                 var ownerLayer = effectParade ? effectParade.parentProperty : null;
                 if (ownerLayer && ownerLayer.name) controllerName = String(ownerLayer.name);
             } catch (ignoreOwner) {}
-            out.push({
+            var controlEntry = {
                 name: String(prop.name || effectName || ("Control " + i)),
                 propertyIndex: i,
                 type: type,
@@ -1534,7 +1540,16 @@ var SI_HOST = (function () {
                 effectName: effectName,
                 effectMatchName: effectMatchName,
                 controllerName: controllerName
-            });
+            };
+            if (type === "color") {
+                var colorArr = [0.5, 0.5, 0.5, 1];
+                if (current && current.length) {
+                    colorArr = [Number(current[0]) || 0, Number(current[1]) || 0, Number(current[2]) || 0, current.length > 3 ? Number(current[3]) : 1];
+                }
+                controlEntry.color = colorArr;
+                controlEntry.hex = rgbHex(colorArr);
+            }
+            out.push(controlEntry);
         }
         return out;
     }
@@ -1578,9 +1593,28 @@ var SI_HOST = (function () {
     function actionKeyEssential(p) {
         var target = essentialTarget(p);
         var index = parseInt(p.index, 10);
+        var type = p.type === "slider" ? "slider" : (p.type === "color" ? "color" : "dropdown");
+        if (type === "color") {
+            var raw = p.color;
+            if (!raw || raw.length === undefined) raw = [p.r, p.g, p.b];
+            var cr = Number(raw && raw[0]), cg = Number(raw && raw[1]), cb = Number(raw && raw[2]);
+            if (isNaN(cr) || isNaN(cg) || isNaN(cb)) throw new Error("Enter a valid color.");
+            cr = Math.max(0, Math.min(1, cr)); cg = Math.max(0, Math.min(1, cg)); cb = Math.max(0, Math.min(1, cb));
+            var ca = 1;
+            try { var exColor = target.prop.value; if (exColor && exColor.length > 3) ca = exColor[3]; } catch (ignoreExColor) {}
+            if (raw && raw.length > 3 && !isNaN(Number(raw[3]))) ca = Math.max(0, Math.min(1, Number(raw[3])));
+            var colorVal = [cr, cg, cb, ca];
+            app.beginUndoGroup("Key Essential Color");
+            try {
+                try { target.prop.setValueAtTime(target.comp.time, colorVal); } catch (ignoreKeyColor) { target.prop.setValue(colorVal); }
+            } finally {
+                app.endUndoGroup();
+            }
+            revealPropertyInTimeline(target.comp, target.layer, target.prop);
+            return SI_ok({ message: 'Keyed “' + String(p.label || "Color") + "” at the playhead." });
+        }
         var value = Number(p.value);
-        if (isNaN(value)) value = p.type === "slider" ? index : index + 1;
-        var type = p.type === "slider" ? "slider" : "dropdown";
+        if (isNaN(value)) value = type === "slider" ? index : index + 1;
         app.beginUndoGroup("Key Essential Switch");
         try {
             var prop = target.prop;
@@ -1594,7 +1628,83 @@ var SI_HOST = (function () {
         } finally {
             app.endUndoGroup();
         }
+        revealPropertyInTimeline(target.comp, target.layer, target.prop);
         return SI_ok({ message: 'Keyed “' + String(p.label || ("Option " + (index + 1))) + "” at the playhead." });
+    }
+
+    // Double-click "switch to item" for Essential Properties switch controls:
+    // sets the Layer Overrides property without adding a keyframe. If the
+    // property is already keyed, only an existing key at the playhead is updated.
+    function actionSetEssentialSwitch(p) {
+        var target = essentialTarget(p);
+        var index = parseInt(p.index, 10);
+        var type = p.type === "slider" ? "slider" : "dropdown";
+        var value = Number(p.value);
+        if (isNaN(value)) value = type === "slider" ? index : index + 1;
+        var label = String(p.label || ("Option " + (index + 1)));
+        var prop = target.prop, time = target.comp.time;
+        var numKeys = 0;
+        try { numKeys = prop.numKeys || 0; } catch (ignoreNumKeys) { numKeys = 0; }
+        if (numKeys > 0) {
+            var keyAt = null;
+            var tol = Math.abs((target.comp.frameDuration || 0.02) * 0.5) + 1e-4;
+            for (var ki = 1; ki <= numKeys; ki++) {
+                var kt = null;
+                try { kt = prop.keyTime(ki); } catch (ignoreKeyTime) { kt = null; }
+                if (kt !== null && Math.abs(kt - time) <= tol) { keyAt = kt; break; }
+            }
+            if (keyAt === null) {
+                throw new Error("This Switch is keyed at other times. Move the playhead to a keyframe to switch it without adding a key.");
+            }
+            app.beginUndoGroup("Switch Essential Switch");
+            try {
+                prop.setValueAtTime(keyAt, value);
+            } finally {
+                app.endUndoGroup();
+            }
+            revealPropertyInTimeline(target.comp, target.layer, prop);
+            return SI_ok({ message: 'Switched to “' + label + '” and updated the key at the playhead.' });
+        }
+        app.beginUndoGroup("Switch Essential Switch");
+        try {
+            try { prop.setValue(value); } catch (ignoreSet) { prop.setValueAtTime(time, value); }
+        } finally {
+            app.endUndoGroup();
+        }
+        revealPropertyInTimeline(target.comp, target.layer, prop);
+        return SI_ok({ message: 'Switched to “' + label + '”.' });
+    }
+
+    // Live setter for the Essential colour modal. Writes the precomp property
+    // without keying; the panel throttles calls while the picker is dragged.
+    function actionSetEssentialColor(p) {
+        var comp = activeComp();
+        if (!comp) throw new Error("Open a composition first.");
+        var layerId = (p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
+        var layer = findLayerById(comp, layerId);
+        if (!layer) throw new Error("The Essential Properties layer is no longer available.");
+        var group = null;
+        try { group = layer.property("ADBE Layer Overrides"); } catch (ignoreGroup) { group = null; }
+        if (!group) throw new Error("That layer no longer has Essential Properties.");
+        var index = parseInt(p.propertyIndex, 10);
+        var prop = null;
+        try { prop = group.property(index); } catch (ignoreProp) { prop = null; }
+        if (!prop) throw new Error("That Essential Property is no longer available.");
+        var raw = p.color;
+        if (!raw || raw.length === undefined) raw = [p.r, p.g, p.b];
+        var r = Number(raw && raw[0]), g = Number(raw && raw[1]), b = Number(raw && raw[2]);
+        if (isNaN(r) || isNaN(g) || isNaN(b)) throw new Error("Enter a valid color.");
+        r = Math.max(0, Math.min(1, r)); g = Math.max(0, Math.min(1, g)); b = Math.max(0, Math.min(1, b));
+        var alpha = 1, existing = null;
+        try { existing = prop.value; if (existing && existing.length > 3) alpha = existing[3]; } catch (ignoreExisting) {}
+        if (raw && raw.length > 3 && !isNaN(Number(raw[3]))) alpha = Math.max(0, Math.min(1, Number(raw[3])));
+        var value = [r, g, b, alpha];
+        try {
+            try { prop.setValue(value); } catch (ignoreSetColor) { prop.setValueAtTime(comp.time, value); }
+        } catch (setColorErr) {
+            throw new Error("Could not update the Essential color: " + errText(setColorErr));
+        }
+        return SI_ok({ silent: true, includeState: false, color: value, hex: rgbHex(value) });
     }
     function actionRenderEssentialThumbnails(p) {
         var comp = activeComp();
@@ -2168,6 +2278,39 @@ var SI_HOST = (function () {
             var cmd = app.findMenuCommandId("Open Effect Controls");
             if (cmd) app.executeCommand(cmd);
         } catch (ignorePanel) {}
+    }
+    // Select a layer and one property in the Timeline, then use AE's reveal
+    // commands so the layer actually expands. Selecting a property by script
+    // alone marks it selected without twirling open the layer/effect groups.
+    function revealPropertyInTimeline(comp, layer, prop) {
+        if (!comp || !layer || !prop) return;
+        try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
+        clearSelectedProperties(comp);
+        selectLayerOnly(comp, layer);
+        try { prop.selected = true; } catch (ignoreProp) {}
+        var numKeys = 0;
+        try { numKeys = prop.numKeys || 0; } catch (ignoreNumKeys) { numKeys = 0; }
+        if (numKeys > 0) {
+            // Reveal Properties with Keyframes (Animation > U). Reset the
+            // modified-properties filter twice first so repeated calls from the
+            // CEP panel context stay idempotent instead of toggling off.
+            try {
+                var cmdModified = app.findMenuCommandId("Reveal All Modified Properties");
+                var cmdKeyed = app.findMenuCommandId("Reveal Properties with Keyframes");
+                if (cmdModified) {
+                    app.executeCommand(cmdModified);
+                    app.executeCommand(cmdModified);
+                }
+                if (cmdKeyed) app.executeCommand(cmdKeyed);
+            } catch (ignoreRevealCmd) {}
+        } else {
+            // No keyframes yet (static switch): try the Properties panel's
+            // Reveal in Timeline command as a best-effort; selection is set above.
+            try {
+                var cmdReveal = app.findMenuCommandId("Reveal in Timeline");
+                if (cmdReveal) app.executeCommand(cmdReveal);
+            } catch (ignoreRevealCmd2) {}
+        }
     }
     function linkedStateLayers(comp, controllerName, controlName, entry, labelIndex) {
         var out = [], wanted = stateWantedValue(entry, labelIndex),
@@ -3064,7 +3207,53 @@ var SI_HOST = (function () {
         } finally {
             app.endUndoGroup();
         }
+        revealPropertyInTimeline(comp, ctl, fx.property(1));
         return SI_ok({ message: 'Keyed “' + entry.labels[index] + "” at the playhead." });
+    }
+
+    // Double-click "switch to item": sets the control value without adding a
+    // keyframe. If the property is already keyed, only an existing key at the
+    // playhead is updated; otherwise the request is refused instead of keying.
+    function actionSetSwitch(p) {
+        var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
+        var found = getSwitchEntry(ctl, p.name), entry = found.entry;
+        var index = parseInt(p.index, 10);
+        if (index < 0 || index >= entry.labels.length) throw new Error("SwitchyItchy could not find that Item.");
+        var fx = findEffect(ctl, p.name);
+        if (!fx) throw new Error("SwitchyItchy could not find that Switch control.");
+        var prop = fx.property(1);
+        if (!prop) throw new Error("SwitchyItchy could not find that Switch property.");
+        var value = stateWantedValue(entry, index), label = entry.labels[index], time = comp.time;
+        var numKeys = 0;
+        try { numKeys = prop.numKeys || 0; } catch (ignoreNumKeys) { numKeys = 0; }
+        if (numKeys > 0) {
+            var keyAt = null;
+            var tol = Math.abs((comp.frameDuration || 0.02) * 0.5) + 1e-4;
+            for (var ki = 1; ki <= numKeys; ki++) {
+                var kt = null;
+                try { kt = prop.keyTime(ki); } catch (ignoreKeyTime) { kt = null; }
+                if (kt !== null && Math.abs(kt - time) <= tol) { keyAt = kt; break; }
+            }
+            if (keyAt === null) {
+                throw new Error("This Switch is keyed at other times. Move the playhead to a keyframe to switch it without adding a key.");
+            }
+            app.beginUndoGroup("Switch SwitchyItchy Switch");
+            try {
+                prop.setValueAtTime(keyAt, value);
+            } finally {
+                app.endUndoGroup();
+            }
+            revealPropertyInTimeline(comp, ctl, prop);
+            return SI_ok({ message: 'Switched to “' + label + '” and updated the key at the playhead.' });
+        }
+        app.beginUndoGroup("Switch SwitchyItchy Switch");
+        try {
+            try { prop.setValue(value); } catch (ignoreSet) { prop.setValueAtTime(time, value); }
+        } finally {
+            app.endUndoGroup();
+        }
+        revealPropertyInTimeline(comp, ctl, prop);
+        return SI_ok({ message: 'Switched to “' + label + '”.' });
     }
 
     function switchThumbSignature(comp, controllerName, switchName, entry) {
@@ -3541,6 +3730,29 @@ var SI_HOST = (function () {
         return SI_ok({ message: "Master color updated." });
     }
 
+    function actionSetColorLive(p) {
+        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
+        var fx = findEffect(ctl, p.name);
+        if (!fx || fx.matchName !== "ADBE Color Control") throw new Error("The selected master color could not be found.");
+        var r = Math.max(0, Math.min(1, Number(p.r)));
+        var g = Math.max(0, Math.min(1, Number(p.g)));
+        var b = Math.max(0, Math.min(1, Number(p.b)));
+        if (isNaN(r) || isNaN(g) || isNaN(b)) throw new Error("Enter a valid color.");
+        var alpha = 1;
+        try {
+            var existing = fx.property(1).value;
+            if (existing.length > 3) alpha = existing[3];
+        } catch (ignoreValue) {}
+        var value = [r, g, b, alpha];
+        try {
+            fx.property(1).setValue(value);
+        } catch (setErr) {
+            throw new Error("Could not update the color: " + errText(setErr));
+        }
+        return SI_ok({ silent: true, includeState: false, color: value, hex: rgbHex(value) });
+    }
+
     function actionRenameColor(p) {
         var comp = activeComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Color first.");
@@ -3666,6 +3878,9 @@ var SI_HOST = (function () {
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         var target = targetCompById(p.targetId);
         if (!target) throw new Error("Choose a target composition first.");
+        if (!p.force && String(target.id) !== String(comp.id)) {
+            return SI_confirm("The target composition “" + target.name + "” is not the current composition (“" + comp.name + "”). Push these controls to “" + target.name + "” instead?", "Push to Target");
+        }
         var entries = essentialEntries(ctl, target);
         var failed = [], pushed = 0, i;
 
@@ -3769,6 +3984,8 @@ var SI_HOST = (function () {
             case "repairSelected": return actionRepairSelected();
             case "selectController": return actionSelectController(p);
             case "keyEssential": return actionKeyEssential(p);
+            case "setEssentialSwitch": return actionSetEssentialSwitch(p);
+            case "setEssentialColor": return actionSetEssentialColor(p);
             case "renderEssentialThumbnails": return actionRenderEssentialThumbnails(p);
             case "exitEssential": return actionExitEssential(p);
             case "revealController": return actionRevealController();
@@ -3788,6 +4005,7 @@ var SI_HOST = (function () {
             case "selectLayer": return actionSelectLayerById(p);
             case "moveArtwork": return actionMoveArtwork(p);
             case "keySwitch": return actionKeySwitch(p);
+            case "setSwitch": return actionSetSwitch(p);
             case "renderSwitchThumbnails": return actionRenderSwitchThumbnails(p);
             case "selectSwitchArtwork": return actionSelectSwitchArtwork(p);
             case "selectColorLinks": return actionSelectColorLinks(p);
@@ -3797,6 +4015,7 @@ var SI_HOST = (function () {
             case "addColors": return actionAddColors(p);
             case "unlinkColor": return actionUnlinkColor(p);
             case "setColor": return actionSetColor(p);
+            case "setColorLive": return actionSetColorLive(p);
             case "renameColor": return actionRenameColor(p);
             case "removeColor": return actionRemoveColor(p);
             case "combineColor": return actionCombineColor(p);
