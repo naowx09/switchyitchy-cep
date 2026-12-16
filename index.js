@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.12";
-    var BUILD_ID = "3.4.12_cep_30";
+    var VERSION = "3.4.13";
+    var BUILD_ID = "3.4.13_cep_31";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
