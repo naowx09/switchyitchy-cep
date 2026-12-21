@@ -8,7 +8,7 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.15_cep_43";
+    var BUILD_ID = "3.4.16_cep_45";
     var rev = 1;
     var essentialMode = null;
     var panelLock = null;
@@ -171,7 +171,7 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.15",
+            version: "3.4.16",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,

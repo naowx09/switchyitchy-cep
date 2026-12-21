@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.15";
-    var BUILD_ID = "3.4.15_cep_43";
+    var VERSION = "3.4.16";
+    var BUILD_ID = "3.4.16_cep_45";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -547,11 +547,25 @@
     function openExternalUrl(url) {
         if (!url) return;
         try {
-            if (CS && typeof CS.openURLInDefaultBrowser === "function") {
-                CS.openURLInDefaultBrowser(url);
+            if (window.cep && window.cep.util && typeof window.cep.util.openURLInDefaultBrowser === "function") {
+                window.cep.util.openURLInDefaultBrowser(url);
                 return;
             }
-        } catch (ignoreBrowser) {}
+        } catch (ignoreCepBrowser) {}
+        try {
+            if (window.__adobe_cep__ && typeof window.__adobe_cep__.openURLInDefaultBrowser === "function") {
+                window.__adobe_cep__.openURLInDefaultBrowser(url);
+                return;
+            }
+        } catch (ignoreAdobeBrowser) {}
+        try {
+            var bridge = updateBridge();
+            if (bridge && typeof bridge.openUrl === "function") {
+                var pending = bridge.openUrl(url);
+                if (pending && pending.catch) pending.catch(function () {});
+                return;
+            }
+        } catch (ignoreBridgeOpen) {}
         try { window.open(url, "_blank"); } catch (ignoreWindow) {}
     }
     function nodeModule(name) {
@@ -563,11 +577,15 @@
         } catch (ignoreRequire) {}
         return null;
     }
-    function launchNodeCommand(cp, command, args) {
+    function launchNodeCommand(cp, command, args, hideWindow) {
         return new Promise(function (resolve, reject) {
             var child;
             try {
-                child = cp.spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+                child = cp.spawn(command, args, {
+                    detached: true,
+                    stdio: "ignore",
+                    windowsHide: hideWindow !== false
+                });
             } catch (err) { reject(err); return; }
             var settled = false;
             child.once("error", function (err) {
@@ -669,9 +687,13 @@
                 if (IS_MAC) return launchNodeCommand(cp, "open", [filePath]);
                 return launchNodeCommand(cp, "cmd.exe", ["/c", "start", "", filePath]);
             },
+            openUrl: function (url) {
+                if (IS_MAC) return launchNodeCommand(cp, "open", [url]);
+                return launchNodeCommand(cp, "cmd.exe", ["/c", "start", "", url]);
+            },
             revealFile: function (filePath) {
                 if (IS_MAC) return launchNodeCommand(cp, "open", ["-R", filePath]);
-                return launchNodeCommand(cp, "explorer.exe", [path.dirname(filePath)]);
+                return launchNodeCommand(cp, "explorer.exe", [path.dirname(filePath)], false);
             }
         };
     }

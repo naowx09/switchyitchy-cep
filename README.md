@@ -46,7 +46,7 @@ Metadata and expressions remain compatible with SwitchyItchy 2.9.1.
 
 ## Updates
 
-SwitchyItchy checks the public GitHub release feed when the panel opens and periodically while it is running. The top bar shows the current version and build (for example `v3.4.15 · build 43`); hover over it for the full build ID, and splash footers show the same label. If a newer version is available, a slim green bar appears above the workspace with a **Download update** action. Clicking it downloads the release ZXP and its SHA-256 checksum, verifies the checksum, saves the package to your Downloads folder, and shows **Open Installer**, **Show in Folder**, and **Release Page** options. Installing still updates the extension separately, so fully quit and reopen After Effects after running the installer. Updates are not applied silently and your current version keeps working until you install the new package.
+SwitchyItchy checks the public GitHub release feed when the panel opens and periodically while it is running. The top bar shows the current version and build (for example `v3.4.16 · build 45`); hover over it for the full build ID, and splash footers show the same label. If a newer version is available, a slim green bar appears above the workspace with a **Download update** action. Clicking it downloads the release ZXP and its SHA-256 checksum, verifies the checksum, saves the package to your Downloads folder, and shows **Open Installer**, **Show in Folder**, and **Release Page** options. Installing still updates the extension separately, so fully quit and reopen After Effects after running the installer. Updates are not applied silently and your current version keeps working until you install the new package.
 
 ## Credits
 
