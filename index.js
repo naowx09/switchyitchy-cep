@@ -1,11 +1,12 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.16";
-    var BUILD_ID = "3.4.16_cep_45";
+    var VERSION = "3.4.17";
+    var BUILD_ID = "3.4.17_cep_46";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    var UPDATE_MISSING_MESSAGE = "The downloaded update file is missing. It may have been moved or deleted.";
     var IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || "");
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
     var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -498,6 +499,10 @@
         if (updateBar) {
             var update = App.updateInfo;
             var dl = update && App.updateDownload && App.updateDownload.tag === update.tag ? App.updateDownload : null;
+            if (dl && dl.status === "ready" && !updateFileExists(dl.path)) {
+                App.updateDownload = null;
+                dl = null;
+            }
             var dlBusy = !!(dl && (dl.status === "downloading" || dl.status === "verifying"));
             var dlReady = !!(dl && dl.status === "ready" && dl.path);
             var updateLabel = update ? String(update.tag).replace(/^v/i, "") : "";
@@ -535,7 +540,11 @@
             .then(function (release) {
                 if (!release || !release.tag_name || release.draft || release.prerelease) return;
                 var tag = String(release.tag_name);
-                if (App.updateDismissed === tag || !isNewerVersion(tag, VERSION)) return;
+                var pruned = pruneMissingReadyDownload();
+                if (App.updateDismissed === tag || !isNewerVersion(tag, VERSION)) {
+                    if (pruned) renderChrome();
+                    return;
+                }
                 if (App.updateDownload && App.updateDownload.tag !== tag) App.updateDownload = null;
                 App.updateInfo = { tag: tag, url: release.html_url || UPDATE_RELEASES };
                 renderChrome();
@@ -665,6 +674,10 @@
             },
             fetchBytes: function (url) { return fetchBuffer(url, 40 * 1024 * 1024, 0); },
             sha256Hex: function (bytes) { return crypto.createHash("sha256").update(bytes).digest("hex"); },
+            fileExists: function (filePath) {
+                try { return !!filePath && fs.existsSync(filePath); }
+                catch (ignoreExists) { return false; }
+            },
             saveDownload: function (fileName, bytes) {
                 var safeName = String(fileName || "SwitchyItchy-update.zxp").replace(/[^A-Za-z0-9._-]/g, "_");
                 if (!/\.zxp$/i.test(safeName)) safeName += ".zxp";
@@ -706,8 +719,35 @@
     function updateErrorText(err) {
         return err && err.message ? err.message : String(err || "The update could not be completed.");
     }
+    function updateFileExists(filePath) {
+        if (!filePath) return false;
+        try {
+            var bridge = updateBridge();
+            if (!bridge || typeof bridge.fileExists !== "function") return true;
+            return !!bridge.fileExists(filePath);
+        } catch (ignoreExists) {
+            return true;
+        }
+    }
+    function pruneMissingReadyDownload() {
+        if (App.updateDownload && App.updateDownload.status === "ready" && !updateFileExists(App.updateDownload.path)) {
+            App.updateDownload = null;
+            return true;
+        }
+        return false;
+    }
+    function failMissingReadyDownload() {
+        App.updateDownload = null;
+        if (App.modal) closeModal();
+        renderChrome();
+        openUpdateFailedModal(UPDATE_MISSING_MESSAGE);
+    }
     function openUpdateReadyModal(ready) {
         if (!ready || !ready.path) return;
+        if (!updateFileExists(ready.path)) {
+            failMissingReadyDownload();
+            return;
+        }
         var version = String(ready.tag || "").replace(/^v/i, "");
         openModal({
             title: "Update Ready",
@@ -723,12 +763,20 @@
                     closeModal();
                 },
                 "reveal-file": function () {
+                    if (!updateFileExists(ready.path)) {
+                        failMissingReadyDownload();
+                        return;
+                    }
                     try {
                         var pending = updateBridge().revealFile(ready.path);
                         if (pending && pending.catch) pending.catch(function (err) { toast("error", updateErrorText(err)); });
                     } catch (err) { toast("error", updateErrorText(err)); }
                 },
                 "open-file": async function () {
+                    if (!updateFileExists(ready.path)) {
+                        failMissingReadyDownload();
+                        return;
+                    }
                     try {
                         await updateBridge().openFile(ready.path);
                         closeModal();
@@ -761,6 +809,10 @@
     async function startUpdateDownload() {
         if (App.updateDownloading) return;
         if (App.updateDownload && App.updateDownload.status === "ready" && App.updateDownload.path) {
+            if (!updateFileExists(App.updateDownload.path)) {
+                failMissingReadyDownload();
+                return;
+            }
             openUpdateReadyModal(App.updateDownload);
             return;
         }
@@ -811,6 +863,7 @@
             if (actual !== expected) throw new Error("The update download failed checksum verification. Please try again.");
             var saved = await bridge.saveDownload(zxpAsset.name, bytes);
             if (!saved || !saved.path) throw new Error("The update file could not be saved.");
+            if (!updateFileExists(saved.path)) throw new Error("The update file could not be saved.");
             var ready = {
                 tag: tag,
                 status: "ready",

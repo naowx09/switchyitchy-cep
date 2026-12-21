@@ -1,4 +1,4 @@
-# SwitchyItchy 3.4.16 - Windows development install
+# SwitchyItchy 3.4.17 - Windows development install
 # Usage:  .\tools\install-dev.ps1
 # Copies the built ZXP into the CEP extensions folder as a separate DEV
 # extension (bundle com.switchyitchy.cep.dev), enables PlayerDebugMode
