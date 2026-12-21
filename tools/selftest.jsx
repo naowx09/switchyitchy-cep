@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.13 - After Effects runtime self-test (development only)
+ * SWITCHYITCHY 3.4.14 - After Effects runtime self-test (development only)
  *
  * This file is NOT packaged with the extension. It loads jsx/host.jsx into a
  * running After Effects, builds throw-away compositions, exercises every core
@@ -176,7 +176,7 @@
         check("host exposes SI_poll", typeof SI_poll === "function");
         var boot = null;
         try { boot = eval("(" + SI_boot("") + ")"); } catch (bootErr) { boot = null; }
-        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.13", boot ? boot.error : "parse failed");
+        check("SI_boot returns JSON state", !!boot && boot.version === "3.4.14", boot ? boot.error : "parse failed");
 
         section("Composition setup");
         deleteCompByName("SI SELFTEST");
@@ -612,6 +612,241 @@
         for (var nn = 1; nn <= comp.numLayers; nn++) comp.layer(nn).selected = (comp.layer(nn).name === "Arm Left");
         r = call("loadController", {});
         check("loadController rejects a non-master selection", r.ok === false, r.error || r.message);
+
+        section("Load Control picker");
+        var pickComp = app.project.items.addComp("SI PICKER", 640, 480, 1, 5, 25);
+        created.push(pickComp);
+        var pickEssential = pickComp.layers.add(target);
+        try { app.project.activeItem = pickComp; } catch (pickActive) {}
+        if (app.project.activeItem !== pickComp) pickComp.openInViewer();
+        r = call("createController", { name: "SI Pick Master" });
+        check("picker test controller created", r.ok === true, r.error);
+        r = call("loadPick", { probe: true });
+        check("loadPick probe ok", r.ok === true && r.probe === true && r.hasComp === true && r.state === undefined,
+            r.error || ("state=" + (r.state ? "present" : "absent")));
+        r = call("loadPick", { project: true });
+        check("loadPick project lists loadable compositions", r.ok === true && r.project === true && r.hasComp === false &&
+            Array.isArray(r.comps) && r.comps.length >= 1 && r.state === undefined,
+            r.error || (r.comps ? r.comps.length : "no comps"));
+        r = call("loadPick", {});
+        check("loadPick lists active comp loadables", r.ok === true && r.items && r.items.length === 2,
+            r.error || (r.items && r.items.length));
+        var pickEssItem = null, pickCtlItem = null;
+        if (r.items) for (var pk = 0; pk < r.items.length; pk++) {
+            if (r.items[pk].kind === "essential") pickEssItem = r.items[pk];
+            if (r.items[pk].kind === "controller") pickCtlItem = r.items[pk];
+        }
+        check("loadPick finds Essential Properties precomp", !!pickEssItem && pickEssItem.count >= 1, pickEssItem ? pickEssItem.count : "none");
+        check("loadPick finds Master Control item", !!pickCtlItem && pickCtlItem.ownership === "MCT", pickCtlItem ? pickCtlItem.ownership : "none");
+        for (var ps = 1; ps <= pickComp.numLayers; ps++) pickComp.layer(ps).selected = (pickComp.layer(ps).id === pickEssential.id);
+        r = call("loadPick", { probe: true });
+        check("loadPick probe detects single Essential selection", r.ok === true && r.selection && r.selection.canDirect === true &&
+            r.selection.target && r.selection.target.kind === "essential",
+            r.error || (r.selection ? r.selection.canDirect + "/" + (r.selection.target && r.selection.target.kind) : "no selection"));
+        r = call("loadTarget", { compId: pickComp.id, kind: "essential", layerId: pickEssential.id });
+        check("loadTarget essential ok", r.ok === true, r.error || r.message);
+        check("loadTarget essential selects layer", pickEssential.selected === true, pickEssential.selected);
+        check("loadTarget essential state has essential", !!(r.state && r.state.essential && String(r.state.essential.layerId) === String(pickEssential.id)),
+            r.state && r.state.essential ? r.state.essential.layerId : "none");
+        r = call("loadPick", { probe: true });
+        check("loadPick probe marks loaded Essential as not direct", r.ok === true && r.selection && r.selection.canDirect === false && r.selection.sameAsCurrent === true,
+            r.error || (r.selection ? r.selection.canDirect + "/" + r.selection.sameAsCurrent : "no selection"));
+        r = call("loadPick", {});
+        var currentEss = null, currentCtl = null;
+        if (r.items) for (var pm = 0; pm < r.items.length; pm++) {
+            if (r.items[pm].kind === "essential" && r.items[pm].current) currentEss = r.items[pm];
+            if (r.items[pm].kind === "controller" && r.items[pm].current) currentCtl = r.items[pm];
+        }
+        check("loadPick marks only current Essential item", !!currentEss && !currentCtl,
+            (currentEss ? "ess" : "none") + "/" + (currentCtl ? "ctl" : "none"));
+        r = call("loadTarget", { compId: pickComp.id, kind: "controller", controllerId: pickCtlItem ? pickCtlItem.controllerId : "", layerId: pickCtlItem ? pickCtlItem.layerId : "" });
+        check("loadTarget controller ok", r.ok === true, r.error || r.message);
+        var selectedPickId = null;
+        for (var psl = 1; psl <= pickComp.numLayers; psl++) if (pickComp.layer(psl).selected) selectedPickId = pickComp.layer(psl).id;
+        check("loadTarget controller selects layer", !!pickCtlItem && String(selectedPickId) === String(pickCtlItem.layerId), selectedPickId);
+        check("loadTarget controller clears essential", r.state && !r.state.essential && r.state.controller && String(r.state.controller.id) === String(pickCtlItem ? pickCtlItem.controllerId : ""),
+            r.state && r.state.essential ? "essential still set" : "ok");
+        var emptyPickComp = app.project.items.addComp("SI PICKER EMPTY", 640, 480, 1, 5, 25);
+        created.push(emptyPickComp);
+        var probePickComp = app.project.items.addComp("SI PICKER PROBE", 640, 480, 1, 5, 25);
+        created.push(probePickComp);
+        try { app.project.activeItem = emptyPickComp; } catch (pickActive2) {}
+        if (app.project.activeItem !== emptyPickComp) emptyPickComp.openInViewer();
+        r = call("createController", { name: "SI Empty Master" });
+        check("controller-only picker comp created", r.ok === true, r.error);
+        try { app.project.activeItem = probePickComp; } catch (pickActive3) {}
+        if (app.project.activeItem !== probePickComp) probePickComp.openInViewer();
+        r = call("loadPick", {});
+        var listedDual = null, listedControllerOnly = null, listedEmptyProbe = false;
+        if (r.comps) for (var pc = 0; pc < r.comps.length; pc++) {
+            if (String(r.comps[pc].id) === String(pickComp.id)) listedDual = r.comps[pc];
+            if (String(r.comps[pc].id) === String(emptyPickComp.id)) listedControllerOnly = r.comps[pc];
+            if (String(r.comps[pc].id) === String(probePickComp.id)) listedEmptyProbe = true;
+        }
+        check("loadPick project list includes Master Control + Essential comp", r.ok === true && r.items && r.items.length === 0 &&
+            !!listedDual && listedDual.controllerCount >= 1 && listedDual.essentialCount >= 1,
+            r.error || (listedDual ? listedDual.controllerCount + "/" + listedDual.essentialCount : "not listed"));
+        check("loadPick project list includes Master-Control-only comp", !!listedControllerOnly && listedControllerOnly.controllerCount >= 1 && listedControllerOnly.essentialCount === 0,
+            listedControllerOnly ? listedControllerOnly.controllerCount + "/" + listedControllerOnly.essentialCount : "not listed");
+        check("loadPick project list omits empty comp", !listedEmptyProbe, "empty comp was listed");
+        r = call("loadPick", { compId: pickComp.id });
+        check("loadPick with compId opens composition", r.ok === true && r.openedComp === true && r.hasComp === true &&
+            r.comp && String(r.comp.id) === String(pickComp.id) && r.items && r.items.length === 2,
+            r.error || (r.comp ? r.comp.name + "/" + (r.items && r.items.length) : "no comp"));
+        check("loadPick with compId makes composition active", app.project.activeItem === pickComp,
+            app.project.activeItem ? app.project.activeItem.name : "none");
+        try { pickComp.remove(); } catch (ignorePickRemove) {}
+        try { emptyPickComp.remove(); } catch (ignoreEmptyRemove) {}
+        try { probePickComp.remove(); } catch (ignoreProbeRemove) {}
+        try { app.project.activeItem = comp; } catch (pickRestoreActive) {}
+        if (app.project.activeItem !== comp) comp.openInViewer();
+        for (var pr = 1; pr <= comp.numLayers; pr++) comp.layer(pr).selected = (comp.layer(pr).name === "SI Master");
+        r = call("loadController", {});
+        check("picker test restores main composition", r.ok === true, r.error || r.message);
+
+        section("Persistent panel lock");
+        var lockOther = app.project.items.addComp("SI LOCK OTHER", 640, 480, 1, 5, 25);
+        created.push(lockOther);
+        var lockCid = "";
+        try {
+            var lc = String((L(comp, "SI Master") || {}).comment || ""), lcp = lc.indexOf("MCT_CONTROLLER_V1=");
+            if (lcp >= 0) {
+                var lcv = lc.substring(lcp + "MCT_CONTROLLER_V1=".length), lce = lcv.indexOf("\n");
+                lockCid = lce < 0 ? lcv : lcv.substring(0, lce);
+            }
+        } catch (lockIdErr) { lockCid = ""; }
+        check("lock controller id read", lockCid.length > 0, lockCid);
+        r = call("setPanelLock", { kind: "controller", compId: comp.id, id: lockCid });
+        check("setPanelLock controller ok", r.ok === true, r.error);
+        try { app.project.activeItem = lockOther; } catch (lockActErr) {}
+        if (app.project.activeItem !== lockOther) lockOther.openInViewer();
+        check("AE active comp switched for lock test", app.project.activeItem === lockOther, app.project.activeItem ? app.project.activeItem.name : "none");
+        r = call("state");
+        check("locked state stays on original comp", !!(r.state && r.state.comp && String(r.state.comp.id) === String(comp.id) && r.state.locked === true && r.state.pinned === true && r.state.activeComp && String(r.state.activeComp.id) === String(lockOther.id)),
+            r.error || (r.state && r.state.comp ? r.state.comp.name + " locked=" + r.state.locked + " pinned=" + r.state.pinned : "no state"));
+        var lockedPoll = null;
+        try { lockedPoll = eval("(" + SI_poll() + ")"); } catch (lockPollErr) { lockedPoll = null; }
+        check("poll reports pinned original comp", !!lockedPoll && lockedPoll.comp && String(lockedPoll.comp.id) === String(comp.id) && lockedPoll.locked === true && lockedPoll.pinned === true,
+            lockedPoll && lockedPoll.comp ? lockedPoll.comp.name + " pinned=" + lockedPoll.pinned : "no poll");
+        r = call("renameController", { name: "SI Master Pinned" });
+        check("renameController edits locked comp while active comp differs", r.ok === true && !!L(comp, "SI Master Pinned"), r.error || r.message);
+        r = call("renameController", { name: "SI Master" });
+        check("locked comp controller renamed back", r.ok === true && !!L(comp, "SI Master"), r.error || r.message);
+        r = call("createSwitch", { name: "Blocked", type: "dropdown", layerIds: [] });
+        check("selection-based createSwitch guarded while pinned elsewhere", r.ok === false && String(r.error || "").indexOf("The panel is locked to") >= 0 && String(r.error || "").indexOf("Open that composition or unlock the panel") >= 0, r.error || r.message);
+        r = call("adoptSelected", {});
+        check("adoptSelected guarded while pinned elsewhere", r.ok === false && String(r.error || "").indexOf("The panel is locked to") >= 0, r.error || r.message);
+        r = call("selectController", {});
+        check("selectController opens locked comp and selects controller", r.ok === true && app.project.activeItem === comp && !!(L(comp, "SI Master") && L(comp, "SI Master").selected), r.error || r.message);
+        r = call("state");
+        check("lock persists with pinned cleared when comp active", !!(r.state && r.state.locked === true && r.state.pinned === false && String(r.state.comp.id) === String(comp.id)), r.state ? r.state.locked + "/" + r.state.pinned : "no state");
+        r = call("clearPanelLock", {});
+        check("clearPanelLock controller ok", r.ok === true, r.error);
+        var lockEss = app.project.items.addComp("SI LOCK ESS", 640, 480, 1, 5, 25);
+        created.push(lockEss);
+        var lockEssLayer = lockEss.layers.add(target);
+        try { app.project.activeItem = lockEss; } catch (lockEssAct) {}
+        if (app.project.activeItem !== lockEss) lockEss.openInViewer();
+        r = call("loadTarget", { compId: lockEss.id, kind: "essential", layerId: lockEssLayer.id });
+        check("loadTarget essential for lock test", r.ok === true, r.error || r.message);
+        r = call("setPanelLock", { kind: "essential", compId: lockEss.id, layerId: lockEssLayer.id });
+        check("setPanelLock essential ok", r.ok === true, r.error);
+        try { app.project.activeItem = lockOther; } catch (lockEssSwitch) {}
+        if (app.project.activeItem !== lockOther) lockOther.openInViewer();
+        r = call("state");
+        check("essential lock pins comp while active comp differs", !!(r.state && r.state.essential && String(r.state.essential.layerId) === String(lockEssLayer.id) && String(r.state.comp.id) === String(lockEss.id) && r.state.locked === true && r.state.pinned === true),
+            r.error || (r.state && r.state.comp ? r.state.comp.name : "no state"));
+        r = call("clearPanelLock", {});
+        check("clearPanelLock essential ok", r.ok === true, r.error);
+        try { lockEss.remove(); } catch (ignoreLockEssRemove) {}
+        try { lockOther.remove(); } catch (ignoreLockOtherRemove) {}
+        try { app.project.activeItem = comp; } catch (lockRestoreActive) {}
+        if (app.project.activeItem !== comp) comp.openInViewer();
+        for (var ppr = 1; ppr <= comp.numLayers; ppr++) comp.layer(ppr).selected = (comp.layer(ppr).name === "SI Master");
+        r = call("loadController", {});
+        check("persistent lock test restores main composition", r.ok === true, r.error || r.message);
+
+        section("Auto-load Essential Properties");
+        r = call("activeCompInfo", {});
+        check("activeCompInfo reports the active composition", r.ok === true && r.comp && String(r.comp.id) === String(comp.id), r.error || (r.comp ? r.comp.name : "none"));
+        r = call("autoLoadForComp", {});
+        check("selected controller layer beats auto-load", r.ok === true && r.action === "none", r.error || r.action);
+        for (var adl = 1; adl <= comp.numLayers; adl++) comp.layer(adl).selected = false;
+        r = call("autoLoadForComp", {});
+        check("single Master Control comp reports loaded controller", r.ok === true && r.action === "loaded" && r.kind === "controller", r.error || (r.action + "/" + r.kind));
+        r = call("state");
+        check("single Master Control auto-shows in state", !!(r.state && r.state.controller && String(r.state.controller.id) === lockCid && r.state.loadables && r.state.loadables.controllers === 1),
+            r.state && r.state.controller ? r.state.controller.id : "no controller");
+        var autoOne = app.project.items.addComp("SI AUTO ONE", 640, 480, 1, 5, 25);
+        created.push(autoOne);
+        var autoOneLayer = autoOne.layers.add(target);
+        var autoTwo = app.project.items.addComp("SI AUTO TWO", 640, 480, 1, 5, 25);
+        created.push(autoTwo);
+        autoTwo.layers.add(target);
+        autoTwo.layers.add(target);
+        try { app.project.activeItem = autoOne; } catch (autoOneAct) {}
+        if (app.project.activeItem !== autoOne) autoOne.openInViewer();
+        r = call("autoLoadForComp", {});
+        check("single Essential precomp auto-loads", r.ok === true && r.action === "loaded" && String(r.layerId) === String(autoOneLayer.id) &&
+            r.state && r.state.comp && String(r.state.comp.id) === String(autoOne.id) && r.state.essential && String(r.state.essential.layerId) === String(autoOneLayer.id),
+            r.error || (r.action + "/" + (r.state && r.state.comp ? r.state.comp.name : "no state")));
+        try { app.project.activeItem = autoTwo; } catch (autoTwoAct) {}
+        if (app.project.activeItem !== autoTwo) autoTwo.openInViewer();
+        r = call("autoLoadForComp", {});
+        check("multiple Essential precomps report picker", r.ok === true && r.action === "picker" && String(r.compId) === String(autoTwo.id) && r.count === 2,
+            r.error || (r.action + "/" + r.count));
+        for (var aps = 1; aps <= autoTwo.numLayers; aps++) autoTwo.layer(aps).selected = (aps === 1);
+        var autoPollOne = null;
+        try { autoPollOne = eval("(" + SI_poll() + ")"); } catch (autoPollErr) { autoPollOne = null; }
+        check("poll reports single selected Essential precomp", !!autoPollOne && autoPollOne.selectedEssential && String(autoPollOne.selectedEssential.layerId) === String(autoTwo.layer(1).id) && !autoPollOne.selectedMaster,
+            autoPollOne && autoPollOne.selectedEssential ? autoPollOne.selectedEssential.name : "none");
+        for (var aps2 = 1; aps2 <= autoTwo.numLayers; aps2++) autoTwo.layer(aps2).selected = true;
+        var autoPollMulti = null;
+        try { autoPollMulti = eval("(" + SI_poll() + ")"); } catch (autoPollErr2) { autoPollMulti = null; }
+        check("poll ignores multi-selected Essential precomps", !!autoPollMulti && !autoPollMulti.selectedEssential && !autoPollMulti.selectedMaster,
+            autoPollMulti ? "selected" : "no poll");
+        try { app.project.activeItem = comp; } catch (autoRestoreAct) {}
+        if (app.project.activeItem !== comp) comp.openInViewer();
+        var autoSel = (L(comp, "SI Master") || null);
+        var autoLockCid = "";
+        try {
+            var alc = String((autoSel || {}).comment || ""), alcp = alc.indexOf("MCT_CONTROLLER_V1=");
+            if (alcp >= 0) { var alcv = alc.substring(alcp + "MCT_CONTROLLER_V1=".length), alce = alcv.indexOf("\n"); autoLockCid = alce < 0 ? alcv : alcv.substring(0, alce); }
+        } catch (autoLockIdErr) { autoLockCid = ""; }
+        r = call("setPanelLock", { kind: "controller", compId: comp.id, id: autoLockCid });
+        check("lock before auto-load guard test", r.ok === true, r.error);
+        try { app.project.activeItem = autoOne; } catch (autoPinAct) {}
+        if (app.project.activeItem !== autoOne) autoOne.openInViewer();
+        r = call("autoLoadForComp", {});
+        check("locked panel does not auto-load another comp", r.ok === true && r.action === "none", r.error || r.action);
+        r = call("clearPanelLock", {});
+        check("clear lock after auto-load guard test", r.ok === true, r.error);
+        try { autoOne.remove(); } catch (ignoreAutoOneRemove) {}
+        try { autoTwo.remove(); } catch (ignoreAutoTwoRemove) {}
+        var autoMixed = app.project.items.addComp("SI AUTO MIXED", 640, 480, 1, 5, 25);
+        created.push(autoMixed);
+        try { app.project.activeItem = autoMixed; } catch (autoMixedAct) {}
+        if (app.project.activeItem !== autoMixed) autoMixed.openInViewer();
+        r = call("createController", { name: "SI AUTO MIXED MC" });
+        check("mixed comp controller created", r.ok === true, r.error || r.message);
+        autoMixed.layers.add(target);
+        for (var amd = 1; amd <= autoMixed.numLayers; amd++) autoMixed.layer(amd).selected = false;
+        try { app.project.activeItem = comp; } catch (autoMixedAway) {}
+        if (app.project.activeItem !== comp) comp.openInViewer();
+        r = call("state");
+        try { app.project.activeItem = autoMixed; } catch (autoMixedBack) {}
+        if (app.project.activeItem !== autoMixed) autoMixed.openInViewer();
+        r = call("state");
+        check("mixed comp fresh open has no target and counts 1 MC + 1 EP", !!(r.state && r.state.comp && String(r.state.comp.id) === String(autoMixed.id) && !r.state.controller && !r.state.essential && r.state.loadables && r.state.loadables.controllers === 1 && r.state.loadables.essentials === 1),
+            r.state ? (r.state.comp ? r.state.comp.name : "?") + " ctl=" + (r.state.controller ? r.state.controller.name : "none") + " loadables=" + (r.state.loadables ? r.state.loadables.controllers + "/" + r.state.loadables.essentials : "?") : "no state");
+        r = call("autoLoadForComp", {});
+        check("mixed comp reports picker count 2", r.ok === true && r.action === "picker" && String(r.compId) === String(autoMixed.id) && r.count === 2, r.error || (r.action + "/" + r.count));
+        try { autoMixed.remove(); } catch (ignoreAutoMixedRemove) {}
+        try { app.project.activeItem = comp; } catch (autoRestoreActive) {}
+        if (app.project.activeItem !== comp) comp.openInViewer();
+        for (var aar = 1; aar <= comp.numLayers; aar++) comp.layer(aar).selected = (comp.layer(aar).name === "SI Master");
+        r = call("loadController", {});
+        check("auto-load test restores main composition", r.ok === true, r.error || r.message);
 
         section("Controller removal");
         r = call("removeController", { force: true });

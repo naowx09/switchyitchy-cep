@@ -8,9 +8,10 @@
     "use strict";
     if (window.__adobe_cep__) return;
 
-    var BUILD_ID = "3.4.13_cep_31";
+    var BUILD_ID = "3.4.14_cep_41";
     var rev = 1;
     var essentialMode = null;
+    var panelLock = null;
     var essentialFixture = {
         layerId: 666, layerName: "TestRig", sourceName: "TestRig",
         controls: [
@@ -170,10 +171,14 @@
     function buildState() {
         recompute();
         return {
-            version: "3.4.13",
+            version: "3.4.14",
             compat: "2.9.1",
             buildId: BUILD_ID,
             comp: state.comp,
+            loadables: { controllers: state.controllers.length, essentials: 1 },
+            locked: !!panelLock,
+            pinned: !!(panelLock && String(panelLock.compId) !== String(state.comp.id)),
+            activeComp: { id: state.comp.id, name: state.comp.name },
             controllers: clone(state.controllers),
             controller: state.controller ? clone(state.controller) : null,
             controls: clone(state.controls),
@@ -238,6 +243,8 @@
                     controller: state.controller ? { id: state.controller.id, name: state.controller.name } : null
                 });
             case "setController":
+                essentialMode = null;
+                bump();
                 return ok({ silent: true });
             case "moveControl": {
                 var from = -1;
@@ -333,10 +340,70 @@
                 bump();
                 return ok({ message: "Removed Item." });
             }
+            case "setPanelLock":
+                panelLock = { kind: payload.kind, compId: payload.compId, id: payload.id, layerId: payload.layerId, name: payload.name };
+                return okPlain({ silent: true, includeState: false });
+            case "clearPanelLock":
+                panelLock = null;
+                return okPlain({ silent: true, includeState: false });
+            case "activeCompInfo":
+                return okPlain({ comp: { id: state.comp.id, name: state.comp.name }, silent: true, includeState: false });
             case "loadController":
                 essentialMode = true;
                 bump();
                 return ok({ message: "Loaded Essential Properties from “TestRig”." });
+            case "loadPick": {
+                var lpComp = state.comp ? { id: state.comp.id, name: state.comp.name } : null;
+                var lpSelection = { layerCount: 2, target: null, sameAsCurrent: false, canDirect: false };
+                var lpComps = [
+                    { id: 1, name: "Character", folder: "", controllerCount: 1, essentialCount: 1 },
+                    { id: 2, name: "Main Comp", folder: "Shots", controllerCount: 0, essentialCount: 1 },
+                    { id: 3, name: "Rig Master", folder: "Rigs", controllerCount: 1, essentialCount: 0 }
+                ];
+                if (payload.project) {
+                    return okPlain({
+                        probe: false, project: true, hasComp: false, comp: null,
+                        activeCompId: lpComp ? lpComp.id : null,
+                        selection: lpSelection, items: [], comps: lpComps,
+                        silent: true, includeState: false
+                    });
+                }
+                if (payload.probe) {
+                    return okPlain({ probe: true, hasComp: !!lpComp, comp: lpComp, selection: lpSelection, items: [], comps: [] });
+                }
+                var lpItems = [];
+                if (lpComp) {
+                    if (state.controller) {
+                        lpItems.push({
+                            kind: "controller", compId: lpComp.id, controllerId: state.controller.id, layerId: state.controller.layerId,
+                            name: state.controller.name, ownership: state.controller.ownership, count: state.controls.length, current: !essentialMode
+                        });
+                    }
+                    lpItems.push({
+                        kind: "essential", compId: lpComp.id, layerId: essentialFixture.layerId, name: essentialFixture.layerName,
+                        sourceName: essentialFixture.sourceName, count: essentialFixture.controls.length, current: !!essentialMode
+                    });
+                }
+                return ok({
+                    probe: false, hasComp: !!lpComp, comp: lpComp, selection: lpSelection, items: lpItems,
+                    activeCompId: lpComp ? lpComp.id : null,
+                    comps: lpComps
+                });
+            }
+            case "loadTarget":
+                if (payload.kind === "essential") {
+                    essentialMode = true;
+                    if (payload.layerId === 777) { essentialFixture.layerId = 777; essentialFixture.layerName = "SecondRig"; essentialFixture.sourceName = "SecondRig"; }
+                    else { essentialFixture.layerId = 666; essentialFixture.layerName = "TestRig"; essentialFixture.sourceName = "TestRig"; }
+                    bump();
+                    return ok({ message: "Loaded Essential Properties from “" + essentialFixture.layerName + "”." });
+                }
+                if (payload.kind === "controller") {
+                    essentialMode = null;
+                    bump();
+                    return ok({ message: "Loaded “" + (state.controller ? state.controller.name : "Master Control") + "”." });
+                }
+                return fail("Choose a control to load.");
             case "exitEssential":
                 essentialMode = null;
                 bump();

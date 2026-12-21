@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.13";
-    var BUILD_ID = "3.4.13_cep_31";
+    var VERSION = "3.4.14";
+    var BUILD_ID = "3.4.14_cep_41";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -188,7 +188,9 @@
         lastSig: null,
         lastHtml: null,
         autoLoadTried: null,
-        lockId: null,
+        autoEssentialTried: null,
+        autoCompTried: null,
+        lock: null,
         lastControllerId: null,
         updateInfo: null,
         updateDismissed: null,
@@ -212,7 +214,11 @@
         booted: false,
         fatal: null,
         connection: "connecting",
-        pendingFocus: null
+        pendingFocus: null,
+        loadComps: [],
+        loadFilter: "all",
+        loadPickerActiveId: null,
+        loadPickerMode: null
     };
 
     try {
@@ -238,8 +244,13 @@
             setConnection("warn", "No comp", "Open a composition in After Effects.");
         } else if (App.state.essential) {
             setConnection("ok", "Essential", "Connected to Essential Properties on “" + App.state.essential.layerName + "”.");
-        } else if (!App.state.controller) {
-            setConnection("warn", "No master", "This composition has no SwitchyItchy Master Control yet.");
+        } else if (!App.state.controller && !App.state.essential) {
+            var loadables = App.state.loadables || { controllers: 0, essentials: 0 };
+            if ((loadables.controllers || 0) + (loadables.essentials || 0) > 0) {
+                setConnection("warn", "Choose control", "This composition has controls to choose from.");
+            } else {
+                setConnection("warn", "No controls", "This composition has no SwitchyItchy Master Control or Essential Properties yet.");
+            }
         } else {
             setConnection("ok", "Live", "Connected to “" + App.state.controller.name + "”.");
         }
@@ -290,7 +301,7 @@
             toast("error", "Panel and host versions do not match. Reinstall SwitchyItchy.", 9000);
         }
         App.state = state;
-        if (App.lockId && (!state.controller || state.essential || String(state.controller.id) !== String(App.lockId))) App.lockId = null;
+        if (App.lock && !lockMatchesTarget(App.lock, activeLockTarget())) App.lock = null;
         if (state.controller && state.controller.id) {
             try { localStorage.setItem("si.controller", state.controller.id); } catch (e) {}
         }
@@ -336,6 +347,7 @@
             applyState(parseHost(raw, "startup"));
             App.booted = true;
             render();
+            maybeAutoLoadForComp();
             startPolling();
             setTimeout(pollOnce, 600);
             setTimeout(checkForUpdates, 1800);
@@ -357,11 +369,40 @@
             App.fatal = null;
             if (opts.silent !== true) render({ preserveScroll: opts.preserveScroll !== false });
             else updateConnectionFromState();
+            maybeAutoLoadForComp();
         } catch (e) {
             App.fatal = e.message || String(e);
             updateConnectionFromState();
             if (!opts.quiet) toast("error", App.fatal);
             render();
+        }
+    }
+
+    // Follow an unlocked composition: show its Master Control (host state),
+    // auto-load its only Essential Properties precomp, or open the picker for
+    // a composition with several Essential Properties precomps.
+    async function maybeAutoLoadForComp() {
+        if (!App.booted || App.fatal || !App.state || !App.state.comp) return;
+        if (App.lock || App.state.locked) return;
+        if (App.state.controller || App.state.essential) return;
+        if (App.modal || App.menu || App.inlineEditing) return;
+        var token = String(App.state.comp.id);
+        if (App.autoCompTried === token) return;
+        App.autoCompTried = token;
+        var res = await perform("autoLoadForComp", {}, { silent: true, quiet: true });
+        if (!res.ok) return;
+        var info = res.res || {};
+        if (info.action === "loaded") {
+            App.page = "workspace";
+            App.detail = null;
+            App.expanded = {};
+            render({ preserveScroll: false });
+        } else if (info.action === "picker") {
+            var pick = await perform("loadPick", {}, { silent: true, quiet: true });
+            if (!pick.ok) return;
+            App.loadFilter = "all";
+            App.loadComps = (pick.res && pick.res.comps) || [];
+            openLoadControlPicker(pick.res || {}, {});
         }
     }
 
@@ -476,17 +517,36 @@
         if (!comp) {
             return '<div class="splash"><div class="splash-center">' + wm +
                 "<h2>No active composition</h2>" +
-                "<p>SwitchyItchy builds portable character controls inside the active composition. Open or select one in After Effects, then refresh.</p>" +
-                '<div class="splash-actions"><button class="btn primary block" data-action="refresh-state">' + icon("refresh") + "Refresh</button></div>" +
+                "<p>Open or select a composition in After Effects, or choose one from this project.</p>" +
+                '<div class="splash-actions">' +
+                '<button class="btn primary block" data-action="load-control">' + icon("layers") + "Choose a Composition…</button>" +
+                '<button class="btn block" data-action="refresh-state">' + icon("refresh") + "Refresh</button>" +
+                "</div>" +
                 "</div>" +
                 '<div class="splash-foot">After Effects ' + (HAS_PREVIEW ? "preview" : "connected") + "</div></div>";
         }
+        var loadables = App.state.loadables || { controllers: 0, essentials: 0 };
+        var nCtl = loadables.controllers || 0, nEss = loadables.essentials || 0;
+        if (nCtl + nEss > 0) {
+            var bits = [];
+            if (nCtl) bits.push(plural(nCtl, "Master Control"));
+            if (nEss) bits.push(nEss + (nEss === 1 ? " Essential Properties precomp" : " Essential Properties precomps"));
+            return '<div class="splash"><div class="splash-center">' + wm +
+                "<h2>Choose a control in “" + escapeHtml(comp.name) + "”</h2>" +
+                "<p>This composition has " + escapeHtml(bits.join(" and ")) + ". Use Load Control to choose one.</p>" +
+                '<div class="splash-actions">' +
+                '<button class="btn primary block" data-action="load-control">' + icon("corner-down-right") + "Load Control…</button>" +
+                '<button class="btn block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
+                "</div></div>" +
+                '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div>";
+        }
         return '<div class="splash"><div class="splash-center">' + wm +
-            "<h2>No Master Control in “" + escapeHtml(comp.name) + "”</h2>" +
-            "<p>Create a Master Control, or select a published precomp layer and load its Essential Properties.</p>" +
+            '<div class="splash-emblem">' + icon("layers") + "</div>" +
+            "<h2>No controls in “" + escapeHtml(comp.name) + "”</h2>" +
+            "<p>No Master Control or Essential Properties precomp yet.</p>" +
             '<div class="splash-actions">' +
             '<button class="btn primary block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
-            '<button class="btn block" data-action="load-controller-selected">Load Selected Layer</button>' +
+            '<button class="btn block" data-action="load-control">' + icon("layers") + "Choose another composition…</button>" +
             "</div></div>" +
             '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div>";
     }
@@ -540,11 +600,25 @@
         return html;
     }
 
+    function activeLockTarget() {
+        var s = App.state;
+        if (!s) return null;
+        if (s.essential) return { kind: "essential", compId: s.comp ? s.comp.id : null, layerId: s.essential.layerId, name: s.essential.layerName };
+        if (s.controller) return { kind: "controller", compId: s.comp ? s.comp.id : null, id: s.controller.id, name: s.controller.name };
+        return null;
+    }
+    function lockMatchesTarget(lock, target) {
+        if (!lock || !target || lock.kind !== target.kind) return false;
+        if (String(lock.compId) !== String(target.compId)) return false;
+        if (lock.kind === "essential") return String(lock.layerId) === String(target.layerId);
+        return String(lock.id) === String(target.id);
+    }
     function headerLockButton() {
-        var ctl = App.state && App.state.controller;
-        if (!ctl) return "";
-        var locked = !!App.lockId && String(App.lockId) === String(ctl.id);
-        return '<button class="menu-trigger' + (locked ? " locked" : "") + '" type="button" data-action="toggle-controller-lock" aria-label="' + (locked ? "Unlock panel from " : "Lock panel to ") + escapeAttr(ctl.name) + '" data-tip="' + (locked ? "Locked to " + escapeAttr(ctl.name) : "Lock panel to this Master Control") + '">' + icon(locked ? "lock" : "unlock") + "</button>";
+        var target = activeLockTarget();
+        if (!target) return "";
+        var locked = lockMatchesTarget(App.lock, target);
+        var tip = locked ? "Locked to " + target.name : (target.kind === "essential" ? "Lock panel to this Essential Properties precomp" : "Lock panel to this Master Control");
+        return '<button class="menu-trigger' + (locked ? " locked" : "") + '" type="button" data-action="toggle-controller-lock" aria-label="' + (locked ? "Unlock panel from " : "Lock panel to ") + escapeAttr(target.name) + '" data-tip="' + escapeAttr(tip) + '">' + icon(locked ? "lock" : "unlock") + "</button>";
     }
     function backButton() {
         return '<button class="back-ic" type="button" data-action="back" aria-label="Back to Workspace" data-tip="Back to Workspace">' + icon("chevron-left") + "</button>";
@@ -555,7 +629,6 @@
             plural(ctl.colorCount, "color"),
             plural(ctl.linkedLayerCount, "linked layer")
         ];
-        var locked = !!App.lockId && String(App.lockId) === String(ctl.id);
         return '<div class="controller-row">' +
             '<section class="controller-card">' +
             '<div class="controller-main">' +
@@ -1096,10 +1169,11 @@
         html += '<div class="controller-row">' +
             '<section class="controller-card essential-controller">' +
             '<div class="controller-main">' +
-            '<div class="app-tile">' + icon("layers") + "</div>" +
-            '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge mct">Essential</span></div>' +
+            '<div class="app-tile essential">' + icon("layers") + "</div>" +
+            '<div class="controller-copy"><div class="controller-name-row"><span class="controller-name">' + esc(e.layerName) + '</span><span class="badge essential">Essential</span></div>' +
             '<div class="controller-meta"><span>Precomp</span></div></div>' +
             '<div class="controller-header-actions">' +
+            headerLockButton() +
             '<button class="menu-trigger" type="button" data-action="controller-header-menu" data-kind="essential" aria-haspopup="menu" aria-label="Essential precomp actions" data-tip="Precomp actions">' + icon("more") + "</button>" +
             "</div>" +
             "</div></section></div>";
@@ -1364,6 +1438,11 @@
         closeMenu();
         cfg = cfg || {};
         cfg.actions = cfg.actions || {};
+        if (cfg.kind !== "load-picker") {
+            stopPickerWatch();
+            App.loadPickerActiveId = null;
+            App.loadPickerMode = null;
+        }
         App.modal = cfg;
         var host = $("#overlayHost");
         if (!host) return;
@@ -1380,6 +1459,9 @@
     }
     function closeModalRaw() {
         App.modal = null;
+        stopPickerWatch();
+        App.loadPickerActiveId = null;
+        App.loadPickerMode = null;
         var host = $("#overlayHost");
         if (host) host.innerHTML = "";
     }
@@ -1553,6 +1635,292 @@
             }
         });
     }
+    function loadPickSubtitle(item) {
+        if (item.kind === "essential") {
+            var text = "Essential Properties · " + plural(item.count || 0, "property", "properties");
+            if (item.sourceName && item.sourceName !== item.name) text += " · " + item.sourceName;
+            return text;
+        }
+        return "Master Control · " + plural(item.count || 0, "control");
+    }
+    function loadPickItemHtml(item) {
+        var isCtl = item.kind === "controller";
+        var badge = isCtl ? (item.ownership || "MCT") : "Essential";
+        if (item.current) badge += " · Current";
+        var attrs = ' data-kind="' + escAttr(item.kind) + '" data-comp-id="' + escAttr(item.compId) +
+            '" data-layer-id="' + escAttr(item.layerId) + '"';
+        if (isCtl) attrs += ' data-controller-id="' + escAttr(item.controllerId) + '"';
+        if (item.current) attrs += ' data-current="1"';
+        return '<button type="button" class="controller-pick load-pick' + (item.current ? " is-current" : "") + '" data-mact="pick-load"' + attrs + ">" +
+            icon(isCtl ? "sliders" : "layers") +
+            '<span class="load-pick-copy">' +
+            '<span class="controller-pick-name">' + esc(item.name) + "</span>" +
+            '<span class="load-pick-sub">' + esc(loadPickSubtitle(item)) + "</span>" +
+            "</span>" +
+            '<span class="controller-pick-badge">' + esc(badge) + "</span></button>";
+    }
+    function loadCompTileClass(c) {
+        if (c.controllerCount && c.essentialCount) return "both";
+        return c.controllerCount ? "mc" : "ep";
+    }
+    function loadCompChipsHtml(c) {
+        var html = "";
+        if (c.controllerCount) {
+            html += '<span class="load-chip mc">' + icon("sliders") + '<span class="n">' + c.controllerCount + "</span> " + (c.controllerCount === 1 ? "Master Control" : "Master Controls") + "</span>";
+        }
+        if (c.essentialCount) {
+            html += '<span class="load-chip ep">' + icon("layers") + '<span class="n">' + c.essentialCount + "</span> " + (c.essentialCount === 1 ? "Essential Precomp" : "Essential Precomps") + "</span>";
+        }
+        return html;
+    }
+    function loadCompFilterCounts(comps) {
+        var counts = { all: comps.length, controller: 0, essential: 0 }, i;
+        for (i = 0; i < comps.length; i++) {
+            if (comps[i].controllerCount) counts.controller++;
+            if (comps[i].essentialCount) counts.essential++;
+        }
+        return counts;
+    }
+    function loadCompFiltersHtml(comps) {
+        var counts = loadCompFilterCounts(comps), filter = App.loadFilter || "all";
+        if (filter !== "controller" && filter !== "essential") filter = "all";
+        var html = '<div class="load-filters" role="group" aria-label="Filter compositions">';
+        html += '<button type="button" class="load-filter' + (filter === "all" ? " active" : "") + '" data-mact="load-filter" data-filter="all" aria-pressed="' + (filter === "all" ? "true" : "false") + '">All <span class="n">' + counts.all + "</span></button>";
+        html += '<button type="button" class="load-filter' + (filter === "controller" ? " active" : "") + '" data-mact="load-filter" data-filter="controller" aria-pressed="' + (filter === "controller" ? "true" : "false") + '"><span class="load-filter-dot mc"></span>Master Control <span class="n">' + counts.controller + "</span></button>";
+        html += '<button type="button" class="load-filter' + (filter === "essential" ? " active" : "") + '" data-mact="load-filter" data-filter="essential" aria-pressed="' + (filter === "essential" ? "true" : "false") + '"><span class="load-filter-dot ep"></span>Essential <span class="n">' + counts.essential + "</span></button>";
+        html += "</div>";
+        return html;
+    }
+    function loadPickCompsHtml(comps, filter) {
+        filter = filter || "all";
+        var html = '<div class="load-comp-list">', shown = 0;
+        for (var i = 0; i < comps.length; i++) {
+            var c = comps[i];
+            if (filter === "controller" && !c.controllerCount) continue;
+            if (filter === "essential" && !c.essentialCount) continue;
+            shown++;
+            html += '<button type="button" class="load-comp-row" data-mact="open-load-comp" data-comp-id="' + escAttr(c.id) + '">' +
+                '<span class="load-comp-tile ' + loadCompTileClass(c) + '">' + icon("monitor") + "</span>" +
+                '<span class="load-comp-copy">' +
+                '<span class="load-comp-top"><span class="controller-pick-name">' + esc(c.name) + "</span>" +
+                (c.folder ? '<span class="load-comp-folder">' + esc(c.folder) + "</span>" : "") + "</span>" +
+                '<span class="load-comp-chips">' + loadCompChipsHtml(c) + "</span>" +
+                "</span>" +
+                '<span class="load-comp-chev">' + icon("chevron-right") + "</span></button>";
+        }
+        html += "</div>";
+        if (!shown) html += '<p class="modal-hint">No compositions match this filter.</p>';
+        return html;
+    }
+    function loadCompProjectsHtml(comps) {
+        return loadCompFiltersHtml(comps) + loadPickCompsHtml(comps, App.loadFilter || "all");
+    }
+    var pickerWatchTimer = null, pickerWatchChecking = false, pickerWatchReloading = false;
+    function stopPickerWatch() {
+        if (pickerWatchTimer) { clearInterval(pickerWatchTimer); pickerWatchTimer = null; }
+        pickerWatchChecking = false;
+        pickerWatchReloading = false;
+    }
+    function startPickerWatch() {
+        if (pickerWatchTimer) return;
+        pickerWatchTimer = setInterval(checkPickerCompOnce, 380);
+    }
+    // While the Load Control picker is open, follow AE's active composition.
+    // The project picker stays open on empty comps/no comp; a comp-bound picker
+    // closes to the splash when the newly active composition has no controls.
+    async function checkPickerCompOnce() {
+        if (!App.modal || App.modal.kind !== "load-picker") { stopPickerWatch(); return; }
+        if (pickerWatchChecking || pickerWatchReloading || App.busy > 0 || drag || pendingDrag) return;
+        pickerWatchChecking = true;
+        try {
+            var res = await perform("activeCompInfo", {}, { silent: true, quiet: true });
+            if (!res.ok || !App.modal || App.modal.kind !== "load-picker") return;
+            var active = res.res && res.res.comp && res.res.comp.id !== undefined && res.res.comp.id !== null ? String(res.res.comp.id) : "";
+            var shownActive = App.loadPickerActiveId === null || App.loadPickerActiveId === undefined ? "" : String(App.loadPickerActiveId);
+            if (active === shownActive) return;
+            var mode = App.loadPickerMode || "project";
+            pickerWatchReloading = true;
+            var pick = await perform("loadPick", {}, { silent: true, quiet: true });
+            if (!pick.ok) {
+                if (pick.error) toast("error", pick.error);
+                return;
+            }
+            if (!App.modal || App.modal.kind !== "load-picker") return;
+            var payload = pick.res || {};
+            var listed = payload.comp && payload.comp.id !== undefined && payload.comp.id !== null ? String(payload.comp.id) : "";
+            if (listed !== active) return;
+            if (!payload.hasComp) {
+                App.loadFilter = "all";
+                App.loadComps = payload.comps || [];
+                openLoadControlPicker(payload, {});
+                render({ preserveScroll: true });
+                return;
+            }
+            if (!payload.items || !payload.items.length) {
+                if (mode === "project") {
+                    App.loadPickerActiveId = active;
+                    render({ preserveScroll: true });
+                    return;
+                }
+                App.autoCompTried = null;
+                closeModal();
+                render({ preserveScroll: false });
+                return;
+            }
+            App.loadFilter = "all";
+            App.loadComps = payload.comps || [];
+            if (payload.items.length > 1 && listed) App.autoCompTried = listed;
+            openLoadControlPicker(payload, {});
+            render({ preserveScroll: true });
+        } finally {
+            pickerWatchChecking = false;
+            pickerWatchReloading = false;
+        }
+    }
+    function openLoadControlPicker(info, opts) {
+        info = info || {};
+        opts = opts || {};
+        var items = info.items || [], comps = opts.comps || info.comps || App.loadComps || [];
+        var comp = info.comp;
+        var projectMode = !info.hasComp || !items.length;
+        var body = "";
+        var footer = '<button class="btn ghost" data-mact="close">Cancel</button>';
+        if (projectMode) {
+            if (comps.length) {
+                body += '<p class="modal-hint">Compositions that contain controls. Pick one to see its controls.</p>';
+                body += loadCompProjectsHtml(comps);
+            } else {
+                body += '<p class="modal-message">No compositions with controls yet.</p>' +
+                    '<p class="modal-hint">Create a Master Control or publish controls to Essential Graphics in a composition first.</p>';
+            }
+        } else {
+            body += '<div class="load-pick-heading">' + icon("monitor") + "<span>Controls in “" + esc(comp ? comp.name : "") + "”</span></div>";
+            body += '<div class="controller-pick-list load-pick-list">';
+            for (var i = 0; i < items.length; i++) body += loadPickItemHtml(items[i]);
+            body += "</div>";
+            if (opts.fromProjectPicker && comps.length) {
+                footer = '<button class="btn ghost" data-mact="load-back">' + icon("chevron-left") + "Back</button>" + footer;
+            }
+        }
+        var activeId = "";
+        if (Object.prototype.hasOwnProperty.call(info, "activeCompId")) {
+            activeId = info.activeCompId === null || info.activeCompId === undefined ? "" : String(info.activeCompId);
+        } else if (info.hasComp && comp && comp.id !== undefined && comp.id !== null) {
+            activeId = String(comp.id);
+        } else if (App.loadPickerActiveId !== undefined && App.loadPickerActiveId !== null) {
+            activeId = String(App.loadPickerActiveId);
+        }
+        App.loadPickerActiveId = activeId;
+        App.loadPickerMode = projectMode ? "project" : "comp";
+        openModal({
+            kind: "load-picker",
+            title: projectMode ? "Choose a Composition" : "Load Control",
+            body: body,
+            footer: footer,
+            actions: {
+                "load-filter": function (el) {
+                    var next = el && el.getAttribute ? el.getAttribute("data-filter") : "all";
+                    App.loadFilter = (next === "controller" || next === "essential") ? next : "all";
+                    openLoadControlPicker(info, opts);
+                },
+                "pick-load": function (el) {
+                    if (el.getAttribute("data-current") === "1") { closeModal(); return; }
+                    var target = {
+                        kind: el.getAttribute("data-kind"),
+                        compId: el.getAttribute("data-comp-id"),
+                        layerId: el.getAttribute("data-layer-id"),
+                        controllerId: el.getAttribute("data-controller-id") || ""
+                    };
+                    confirmLockedControllerChange("Loading another control will unlock the panel. Continue?", function () {
+                        loadPickedTarget(target);
+                    });
+                },
+                "open-load-comp": async function (el) {
+                    if (!el) return;
+                    setModalBusy(true);
+                    var res = await perform("loadPick", { compId: el.getAttribute("data-comp-id") }, { silent: true, quiet: true });
+                    if (!res.ok) {
+                        setModalBusy(false);
+                        if (res.error) toast("error", res.error);
+                        return;
+                    }
+                    var payload = res.res || {};
+                    if (payload.items && payload.items.length > 1 && payload.comp && payload.comp.id !== undefined && payload.comp.id !== null) {
+                        App.autoCompTried = String(payload.comp.id);
+                    }
+                    openLoadControlPicker(payload, { comps: comps, fromProjectPicker: true });
+                },
+                "load-back": function () {
+                    openLoadControlPicker({
+                        hasComp: false, comp: null, items: [],
+                        comps: comps || App.loadComps || [],
+                        activeCompId: App.loadPickerActiveId
+                    }, {});
+                }
+            }
+        });
+        startPickerWatch();
+    }
+    async function loadPickedTarget(target) {
+        if (!target) return;
+        setModalBusy(true);
+        var res = await perform("loadTarget", {
+            compId: target.compId,
+            kind: target.kind,
+            controllerId: target.controllerId || "",
+            layerId: target.layerId !== undefined && target.layerId !== null ? target.layerId : ""
+        }, { silent: true, quiet: true });
+        if (res.ok) {
+            App.page = "workspace";
+            App.detail = null;
+            App.expanded = {};
+            closeModal();
+            render({ preserveScroll: false });
+            toast("success", (res.res && res.res.message) || "Control loaded.");
+            flashControllerLoaded();
+        } else {
+            setModalBusy(false);
+            if (res.error) toast("error", res.error);
+        }
+    }
+    async function startLoadControl() {
+        var probe = await perform("loadPick", { probe: true }, { silent: true, quiet: true });
+        if (!probe.ok) {
+            if (probe.error) toast("error", probe.error);
+            return;
+        }
+        var info = probe.res || {};
+        if (info.selection && info.selection.canDirect && info.selection.target) {
+            var target = info.selection.target;
+            confirmLockedControllerChange("Loading another control will unlock the panel. Continue?", function () {
+                loadPickedTarget(target);
+            });
+            return;
+        }
+        var full = await perform("loadPick", {}, { silent: true, quiet: true });
+        if (!full.ok) {
+            if (full.error) toast("error", full.error);
+            return;
+        }
+        App.loadComps = (full.res && full.res.comps) || [];
+        App.loadFilter = "all";
+        openLoadControlPicker(full.res || {});
+    }
+    async function autoLoadEssentialSelection(compId, layerId) {
+        var res = await perform("loadTarget", {
+            compId: compId,
+            kind: "essential",
+            layerId: layerId
+        }, { silent: true, quiet: true });
+        if (res.ok) {
+            App.page = "workspace";
+            App.detail = null;
+            App.expanded = {};
+            render({ preserveScroll: false });
+        } else if (res.error) {
+            toast("error", res.error);
+        }
+    }
     async function switchController(id) {
         var res = await perform("setController", { id: id }, { silent: true, quiet: true });
         if (res.ok) {
@@ -1580,7 +1948,7 @@
     }
     function openControllerHeaderMenu(anchor, essential) {
         var items = [
-            { label: "Load Selected Layer…", icon: "corner-down-right", action: "load-controller-selected" },
+            { label: "Load Control…", icon: "corner-down-right", action: "load-control" },
             { label: "New Master Control…", icon: "plus", action: "new-controller" },
             { sep: true }
         ];
@@ -1598,22 +1966,42 @@
         openMenu(anchor, items);
     }
     function confirmLockedControllerChange(actionText, onConfirm) {
-        var ctl = App.state && App.state.controller;
-        if (!ctl || !App.lockId) { onConfirm(); return; }
+        var target = activeLockTarget();
+        if (!target || !lockMatchesTarget(App.lock, target)) { onConfirm(); return; }
         openModal({
             title: "Panel Locked",
-            body: '<p class="modal-message">Panel is locked to “' + esc(ctl.name) + '”. ' + esc(actionText) + "</p>",
+            body: '<p class="modal-message">Panel is locked to “' + esc(target.name) + '”. ' + esc(actionText) + "</p>",
             footer: '<button class="btn ghost" data-mact="close">Cancel</button>' +
                 '<button class="btn primary" data-mact="submit">Unlock & Continue</button>',
             actions: {
-                submit: function () {
-                    App.lockId = null;
+                submit: async function () {
+                    App.lock = null;
                     App.autoLoadTried = null;
+                    setModalBusy(true);
+                    var res = await perform("clearPanelLock", {}, { silent: true, quiet: true });
+                    setModalBusy(false);
+                    if (!res.ok) {
+                        if (res.error) toast("error", res.error);
+                        return;
+                    }
                     closeModal();
                     return onConfirm();
                 }
             }
         });
+    }
+    function lockedElsewhereMessage() {
+        var name = "";
+        try {
+            if (App.state && App.state.comp) name = App.state.comp.name;
+            else if (App.lock) name = App.lock.name || "";
+        } catch (ignoreName) {}
+        return "The panel is locked to “" + (name || "another composition") + "”. Open that composition or unlock the panel to edit its rig.";
+    }
+    function guardLockedAuthoring() {
+        if (!App.state || !App.state.pinned) return true;
+        toast("info", lockedElsewhereMessage());
+        return false;
     }
     function openControllerRename() {
         var ctl = App.state.controller;
@@ -2858,27 +3246,38 @@
             confirmLockedControllerChange("Using the selected layer as a Master Control will unlock the panel. Continue?", openAdopt);
         },
         "load-controller": function (el) { switchController(el.getAttribute("data-id")); },
-        "load-controller-selected": function () {
-            confirmLockedControllerChange("Loading another Master Control will unlock the panel. Continue?", async function () {
-                var res = await perform("loadController", {}, { silent: true, quiet: true });
-                if (res.ok) {
-                    toast("success", (res.res && res.res.message) || "Master Control loaded.");
-                    render({ preserveScroll: true });
-                    flashControllerLoaded();
-                } else if (res.error) toast("error", res.error);
-            });
-        },
-        "toggle-controller-lock": function () {
-            var ctl = App.state && App.state.controller;
-            if (!ctl) return;
-            if (App.lockId && String(App.lockId) === String(ctl.id)) {
-                App.lockId = null;
+        "load-control": function () { startLoadControl(); },
+        "toggle-controller-lock": async function () {
+            var target = activeLockTarget();
+            if (!target) return;
+            var unlocking = lockMatchesTarget(App.lock, target);
+            setBusy(1);
+            var res;
+            try {
+                if (unlocking) {
+                    res = await perform("clearPanelLock", {}, { silent: true, quiet: true });
+                } else {
+                    res = await perform("setPanelLock", {
+                        kind: target.kind,
+                        compId: target.compId,
+                        id: target.id || "",
+                        layerId: target.layerId || "",
+                        name: target.name
+                    }, { silent: true, quiet: true });
+                }
+            } finally { setBusy(-1); }
+            if (!res.ok) {
+                if (res.error) toast("error", res.error);
+                return;
+            }
+            if (unlocking) {
+                App.lock = null;
                 App.autoLoadTried = null;
                 toast("info", "Panel unlocked.");
             } else {
-                App.lockId = ctl.id;
+                App.lock = { kind: target.kind, compId: target.compId, id: target.id, layerId: target.layerId, name: target.name };
                 App.autoLoadTried = null;
-                toast("success", "Panel locked to “" + ctl.name + "”.");
+                toast("success", "Panel locked to “" + target.name + "”.");
             }
             render({ preserveScroll: true });
         },
@@ -2971,6 +3370,7 @@
         "color-header-menu": function (el) { openColorHeaderMenu(el, el.getAttribute("data-name")); },
         "controller-rename": function () { openControllerRename(); },
         "controller-repair": async function () {
+            if (!guardLockedAuthoring()) return;
             var res = await perform("repairSelected", {}, { quiet: true });
             if (res.ok) render({ preserveScroll: true });
             else if (res.error) toast("error", res.error);
@@ -2996,9 +3396,9 @@
             var res = await perform("revealController", {}, { silent: true, quiet: true });
             if (res.error) toast("error", res.error);
         },
-        "add-control": function (el) { openAddControl(el.getAttribute("data-index")); },
-        "add-switch": function (el) { openAddSwitch(parseInt(el.getAttribute("data-index"), 10)); },
-        "add-color": function (el) { openAddColor(parseInt(el.getAttribute("data-index"), 10)); },
+        "add-control": function (el) { if (!guardLockedAuthoring()) return; openAddControl(el.getAttribute("data-index")); },
+        "add-switch": function (el) { if (!guardLockedAuthoring()) return; openAddSwitch(parseInt(el.getAttribute("data-index"), 10)); },
+        "add-color": function (el) { if (!guardLockedAuthoring()) return; openAddColor(parseInt(el.getAttribute("data-index"), 10)); },
         "open-control": function (el) { openControl(el.getAttribute("data-name"), el.getAttribute("data-kind")); },
         "control-menu": function (el) { openControlMenu(el); },
         "back": function () {
@@ -3054,6 +3454,7 @@
             else if (res.error) toast("error", res.error);
         },
         "add-items": function (el) {
+            if (!guardLockedAuthoring()) return;
             var name = el.getAttribute("data-name");
             var sw = findSwitch(name);
             if (!sw) return;
@@ -3105,6 +3506,7 @@
             });
         },
         "item-add-artwork": function (el) {
+            if (!guardLockedAuthoring()) return;
             openAddArtwork(el.getAttribute("data-name"), parseInt(el.getAttribute("data-index"), 10));
         },
         "unlink-artwork": async function (el) {
@@ -3118,8 +3520,8 @@
         },
         "color-apply": function (el) { applyColorValue(el.getAttribute("data-name")); },
         "color-revert": function () { revertColorPage(); },
-        "color-add-links": function (el) { openAddColorLinks(el.getAttribute("data-name")); },
-        "color-spill": function (el) { openPasteColor(el.getAttribute("data-name")); },
+        "color-add-links": function (el) { if (!guardLockedAuthoring()) return; openAddColorLinks(el.getAttribute("data-name")); },
+        "color-spill": function (el) { if (!guardLockedAuthoring()) return; openPasteColor(el.getAttribute("data-name")); },
         "color-combine": function (el) { openCombine(el.getAttribute("data-name")); },
         "color-merge-start": function () {},
         "color-select-layers": async function (el) {
@@ -3825,15 +4227,30 @@
             App.pollFailures = 0;
             if (App.connection !== "ok") updateConnectionFromState();
             var selected = p.selectedMaster, st = App.state || {};
-            if (selected && selected.id && !st.essential) {
+            var selectedEss = p.selectedEssential;
+            if (selected && selected.id) {
                 var currentId = st.controller ? String(st.controller.id) : "";
+                var loadedController = !!(st.controller && !st.essential && String(st.controller.id) === String(selected.id));
                 var token = String(p.comp ? p.comp.id : "") + "|" + String(selected.id);
-                if (!App.lockId && String(selected.id) !== currentId && App.autoLoadTried !== token) {
+                if (!App.lock && !loadedController && App.autoLoadTried !== token) {
                     App.autoLoadTried = token;
                     return switchController(selected.id);
                 }
             } else if (!selected && App.autoLoadTried) {
                 App.autoLoadTried = null;
+            }
+            if (selectedEss && selectedEss.layerId !== undefined && selectedEss.layerId !== null) {
+                var essCompId = p.comp ? p.comp.id : "";
+                var essLayerKey = String(selectedEss.layerId);
+                var loadedEssential = !!(st.essential && st.comp && String(st.comp.id) === String(essCompId) && String(st.essential.layerId) === essLayerKey);
+                var essToken = String(essCompId) + "|ess|" + essLayerKey;
+                if (!App.lock && !loadedEssential && App.autoEssentialTried !== essToken) {
+                    App.autoEssentialTried = essToken;
+                    return autoLoadEssentialSelection(essCompId, selectedEss.layerId);
+                }
+                if (loadedEssential && App.autoEssentialTried) App.autoEssentialTried = null;
+            } else if (App.autoEssentialTried) {
+                App.autoEssentialTried = null;
             }
             if (p.signature !== App.lastSig) {
                 App.lastSig = p.signature;

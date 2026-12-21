@@ -1,5 +1,5 @@
 /*
- * SWITCHYITCHY 3.4.13 - CEP host
+ * SWITCHYITCHY 3.4.14 - CEP host
  * ExtendScript bridge for the SwitchyItchy panel.
  *
  * Metadata, expression headers, registry formats, controller identity,
@@ -9,9 +9,9 @@
 var SI_HOST = (function () {
     "use strict";
 
-    var VERSION = "3.4.13";
+    var VERSION = "3.4.14";
     var COMPAT = "2.9.1";
-    var BUILD_ID = "3.4.13_cep_31";
+    var BUILD_ID = "3.4.14_cep_41";
     var TOOL_NAME = "SwitchyItchy";
 
     var CONTROLLER_PREFIX = "MCT_CONTROLLER_V1=";
@@ -25,6 +25,8 @@ var SI_HOST = (function () {
     var LAST_TARGET_ID = null;
     var ESSENTIAL_COMP_ID = null;
     var ESSENTIAL_LAYER_ID = null;
+    var LOCK = null;
+    var LAST_FOLLOWED_COMP_ID = null;
 
     /* ============================================================
        JSON (native when available, compact fallback otherwise)
@@ -190,6 +192,94 @@ var SI_HOST = (function () {
     function activeComp() {
         var x = app.project ? app.project.activeItem : null;
         return (x && x instanceof CompItem) ? x : null;
+    }
+
+    // Session-only panel pin. While locked, the panel keeps targeting its
+    // locked composition even when the After Effects active comp changes.
+    function lockedComp() {
+        if (!LOCK) return null;
+        var comp = null;
+        try { comp = compById(LOCK.compId); } catch (ignoreComp) { comp = null; }
+        if (!comp) { LOCK = null; return null; }
+        if (LOCK.kind === "controller") {
+            var ctl = findControllerById(comp, LOCK.id);
+            if (!ctl) { LOCK = null; return null; }
+            CURRENT_ID = controllerId(ctl);
+            return comp;
+        }
+        if (LOCK.kind === "essential") {
+            var layer = findLayerById(comp, LOCK.layerId);
+            if (!layer || !layerHasOverrideGroup(layer) || !essentialControlsForLayer(comp, layer).length) { LOCK = null; return null; }
+            ESSENTIAL_COMP_ID = comp.id;
+            ESSENTIAL_LAYER_ID = layer.id;
+            return comp;
+        }
+        LOCK = null;
+        return null;
+    }
+    function sessionComp() {
+        var locked = lockedComp();
+        return locked || activeComp();
+    }
+    function countEssentialPrecomps(comp) {
+        if (!comp) return 0;
+        var count = 0;
+        for (var i = 1; i <= comp.numLayers; i++) {
+            var layer = null;
+            try { layer = comp.layer(i); } catch (ignoreLayer) { layer = null; }
+            if (!layer || isController(layer)) continue;
+            if (!layerHasOverrideGroup(layer)) continue;
+            if (essentialControlsForLayer(comp, layer).length) count++;
+        }
+        return count;
+    }
+    function compHasEssentialPrecomps(comp) { return countEssentialPrecomps(comp) > 0; }
+    function markFollowedComp(comp) {
+        LAST_FOLLOWED_COMP_ID = comp ? String(comp.id) : "";
+    }
+    function syncFollowedComp(comp) {
+        var id = comp ? String(comp.id) : "";
+        if (id === LAST_FOLLOWED_COMP_ID) return;
+        LAST_FOLLOWED_COMP_ID = id;
+        CURRENT_ID = null;
+        ESSENTIAL_COMP_ID = null;
+        ESSENTIAL_LAYER_ID = null;
+    }
+    // When unlocked, following a new active composition clears the previous
+    // composition's loaded target so the new composition can auto-load its
+    // single loadable or show the picker again. While locked, the pinned comp
+    // stays followed.
+    function followedComp() {
+        var lc = lockedComp();
+        if (lc) { LAST_FOLLOWED_COMP_ID = String(lc.id); return lc; }
+        var comp = activeComp();
+        syncFollowedComp(comp);
+        return comp;
+    }
+    function lockIsPinnedElsewhere() {
+        if (!LOCK) return false;
+        var locked = lockedComp();
+        if (!locked) return false;
+        var active = activeComp();
+        return !active || String(active.id) !== String(locked.id);
+    }
+    function requireAuthoringContext() {
+        if (!lockIsPinnedElsewhere()) return;
+        var locked = lockedComp();
+        throw new Error("The panel is locked to “" + (locked ? locked.name : "another composition") + "”. Open that composition or unlock the panel to edit its rig.");
+    }
+    function focusCompInViewer(comp) {
+        if (!comp) return;
+        try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreFocus) {}
+    }
+    function restoreActiveItem(previous, fallbackComp) {
+        try {
+            if (previous && previous instanceof CompItem) {
+                if (app.project.activeItem !== previous) previous.openInViewer();
+            } else if (fallbackComp && app.project.activeItem !== fallbackComp) {
+                fallbackComp.openInViewer();
+            }
+        } catch (ignoreRestoreActive) {}
     }
     function esc(s) {
         return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r/g, "\\r").replace(/\n/g, "\\n");
@@ -1571,7 +1661,7 @@ var SI_HOST = (function () {
         };
     }
     function essentialTarget(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var layerId = (p && p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
         var layer = findLayerById(comp, layerId);
@@ -1588,6 +1678,7 @@ var SI_HOST = (function () {
     function actionExitEssential() {
         ESSENTIAL_COMP_ID = null;
         ESSENTIAL_LAYER_ID = null;
+        if (LOCK && LOCK.kind === "essential") LOCK = null;
         return SI_ok({ message: "Exited Essential Properties." });
     }
     function actionKeyEssential(p) {
@@ -1678,7 +1769,7 @@ var SI_HOST = (function () {
     // Live setter for the Essential colour modal. Writes the precomp property
     // without keying; the panel throttles calls while the picker is dragged.
     function actionSetEssentialColor(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var layerId = (p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
         var layer = findLayerById(comp, layerId);
@@ -1707,7 +1798,9 @@ var SI_HOST = (function () {
         return SI_ok({ silent: true, includeState: false, color: value, hex: rgbHex(value) });
     }
     function actionRenderEssentialThumbnails(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
+        var prevActive = null;
+        try { prevActive = app.project ? app.project.activeItem : null; } catch (ignorePrevActive) {}
         if (!comp) throw new Error("Open a composition first.");
         var layerId = (p.layerId !== undefined && p.layerId !== null) ? p.layerId : ESSENTIAL_LAYER_ID;
         var layer = findLayerById(comp, layerId);
@@ -1814,7 +1907,7 @@ var SI_HOST = (function () {
             if (dup) { try { dup.remove(); } catch (ignoreRemove) {} }
             if (srcDup) { try { srcDup.remove(); } catch (ignoreSourceRemove) {} }
             app.endUndoGroup();
-            try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
+            restoreActiveItem(prevActive, comp);
         }
         try {
             var all = folder.getFiles(function (f) { return (f instanceof File) && f.name.indexOf(safe + "_") === 0; }) || [];
@@ -1842,7 +1935,10 @@ var SI_HOST = (function () {
             if (current) return current;
         }
         var list = controllerLayers(comp);
-        if (list.length) {
+        // Auto-pick the sole Master Control only when it is the composition's
+        // only loadable target. A comp with several loadables leaves the choice
+        // to the Load Control picker (or a Timeline selection).
+        if (list.length === 1 && !compHasEssentialPrecomps(comp)) {
             CURRENT_ID = controllerId(list[0]);
             return list[0];
         }
@@ -2022,12 +2118,17 @@ var SI_HOST = (function () {
     }
 
     function buildState() {
-        var comp = activeComp();
+        var comp = followedComp();
+        var activeNow = activeComp();
         var out = {
             version: VERSION,
             compat: COMPAT,
             buildId: BUILD_ID,
             comp: null,
+            locked: !!LOCK,
+            pinned: false,
+            activeComp: activeNow ? { id: activeNow.id, name: activeNow.name } : null,
+            loadables: { controllers: 0, essentials: 0 },
             controllers: [],
             controller: null,
             controls: [],
@@ -2045,6 +2146,8 @@ var SI_HOST = (function () {
             }
         };
         if (!comp) return out;
+        out.locked = !!LOCK;
+        out.pinned = !!(LOCK && (!activeNow || String(activeNow.id) !== String(comp.id)));
 
         out.comp = {
             id: comp.id,
@@ -2095,26 +2198,34 @@ var SI_HOST = (function () {
         out.selection = selectionSummary(comp, ctl, false);
         out.flags.canAdopt = out.selection.canAdopt;
         out.flags.canRepair = out.selection.canRepair;
+        out.loadables.controllers = out.controllers.length;
+        if (!out.controller && !out.essential) out.loadables.essentials = countEssentialPrecomps(comp);
         return out;
     }
 
     function pollState() {
-        var comp = activeComp();
+        var comp = followedComp();
+        var activeNow = activeComp();
         var out = {
             version: VERSION,
             buildId: BUILD_ID,
             hasComp: false,
             comp: null,
+            locked: !!LOCK,
+            pinned: false,
             controllers: [],
             controller: null,
             effects: [],
             selection: { layerCount: 0, layerIds: [], propertyCount: 0, shapeLayerCount: 0 },
             selectedMaster: null,
+            selectedEssential: null,
             signature: ""
         };
         if (!comp) { out.signature = "none"; return out; }
 
         out.hasComp = true;
+        out.locked = !!LOCK;
+        out.pinned = !!(LOCK && (!activeNow || String(activeNow.id) !== String(comp.id)));
         out.comp = { id: comp.id, name: comp.name };
         var list = controllerLayers(comp), i;
         for (i = 0; i < list.length; i++) {
@@ -2144,11 +2255,22 @@ var SI_HOST = (function () {
             propertyCount: propCount,
             shapeLayerCount: shapeCount
         };
-        // The panel auto-loads a Master Control only when the Timeline selection
-        // is exactly one Master Control layer. Multi-selection (for example while
-        // rigging artwork) stays untouched.
+        // The panel auto-loads a Master Control or Essential Properties precomp
+        // only when the Timeline selection is exactly one of those layers.
+        // Multi-selection (for example while rigging artwork) stays untouched.
         if (layers.length === 1 && isController(layers[0])) {
             out.selectedMaster = { id: controllerId(layers[0]), name: layerName(layers[0]) };
+        } else if (layers.length === 1 && layerHasOverrideGroup(layers[0])) {
+            var pickedLayer = layers[0];
+            if (essentialControlsForLayer(comp, pickedLayer).length) {
+                var pickedSource = "";
+                try { if (pickedLayer.source && pickedLayer.source instanceof CompItem) pickedSource = String(pickedLayer.source.name); } catch (ignorePickedSource) {}
+                out.selectedEssential = {
+                    layerId: layerId(pickedLayer),
+                    name: layerName(pickedLayer),
+                    sourceName: pickedSource
+                };
+            }
         }
 
         var sig = [];
@@ -2158,12 +2280,13 @@ var SI_HOST = (function () {
             sig.push("ess" + ESSENTIAL_LAYER_ID);
         }
         for (i = 0; i < out.effects.length; i++) sig.push(out.effects[i].name + "/" + out.effects[i].matchName);
+        if (LOCK) sig.push("act" + (activeNow ? activeNow.id : "none"));
         out.signature = sig.join("|");
         return out;
     }
 
     function publishStatus(targetId) {
-        var comp = activeComp();
+        var comp = sessionComp();
         var out = {
             ok: true,
             target: null,
@@ -2203,7 +2326,7 @@ var SI_HOST = (function () {
     }
 
     function targetCompById(id) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!id) return comp;
         var item = findProjectItemById(id);
         return (item instanceof CompItem) ? item : comp;
@@ -2264,6 +2387,7 @@ var SI_HOST = (function () {
     }
     function focusEffectControls(comp, ctl, effectName) {
         if (!ctl) return;
+        focusCompInViewer(comp);
         if (comp) {
             for (var i = 1; i <= comp.numLayers; i++) {
                 try { comp.layer(i).selected = false; } catch (ignoreLayer) {}
@@ -2284,6 +2408,8 @@ var SI_HOST = (function () {
     // alone marks it selected without twirling open the layer/effect groups.
     function revealPropertyInTimeline(comp, layer, prop) {
         if (!comp || !layer || !prop) return;
+        // While pinned to another composition, keep the user's viewer where it is.
+        if (LOCK && app.project.activeItem !== comp) return;
         try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
         clearSelectedProperties(comp);
         selectLayerOnly(comp, layer);
@@ -2329,7 +2455,7 @@ var SI_HOST = (function () {
     }
 
     function currentContext() {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var ctl = pickController(comp);
         if (!ctl) throw new Error("Create or choose a Master Control first.");
@@ -2377,8 +2503,11 @@ var SI_HOST = (function () {
        ============================================================ */
 
     function actionCreateController(p) {
+        requireAuthoringContext();
+        LOCK = null;
         var comp = activeComp();
         if (!comp) throw new Error("Open a composition first.");
+        markFollowedComp(comp);
         var created;
         app.beginUndoGroup("Create SwitchyItchy Control");
         try {
@@ -2393,8 +2522,11 @@ var SI_HOST = (function () {
     }
 
     function actionAdoptSelected() {
+        requireAuthoringContext();
+        LOCK = null;
         var comp = activeComp();
         if (!comp) throw new Error("Open a composition first.");
+        markFollowedComp(comp);
         var layers = comp.selectedLayers || [];
         if (layers.length === 0) throw new Error("Select a layer first.\n\nChoose the layer you want to use as your Master Control, then click Use Selected.");
         if (layers.length !== 1) throw new Error("Select only one layer.\n\nUse Selected needs a single layer to become the Master Control.");
@@ -2414,7 +2546,7 @@ var SI_HOST = (function () {
     }
 
     function actionRenameController(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var ctl = pickController(comp);
         if (!ctl) throw new Error("Choose a Master Control first.");
@@ -2451,7 +2583,7 @@ var SI_HOST = (function () {
     }
 
     function actionRemoveController(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         var ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         var controlName = ctl.name, stableId = controllerId(ctl), sourceId = controllerSourceId(ctl),
@@ -2515,7 +2647,8 @@ var SI_HOST = (function () {
     }
 
     function actionRepairSelected() {
-        var comp = activeComp();
+        requireAuthoringContext();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var layers = comp.selectedLayers || [];
         if (layers.length !== 1) throw new Error("Select exactly one master-controller layer first.");
@@ -2535,24 +2668,25 @@ var SI_HOST = (function () {
     }
 
     function actionSelectController(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var ctl = p.id ? findControllerById(comp, p.id) : pickController(comp);
         if (!ctl) throw new Error("Choose a Master Control first.");
         CURRENT_ID = controllerId(ctl);
+        focusCompInViewer(comp);
         selectLayerOnly(comp, ctl);
         return SI_ok({ silent: true });
     }
 
     function actionRevealController() {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         focusEffectControls(comp, ctl, null);
         return SI_ok({ silent: true });
     }
 
     function actionRevealLayer(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var layer = findLayerById(comp, p && p.layerId);
         if (!layer) throw new Error("That layer is no longer available.");
@@ -2561,7 +2695,7 @@ var SI_HOST = (function () {
     }
 
     function actionFocusEffect(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         focusEffectControls(comp, ctl, p.name);
         return SI_ok({ silent: true });
@@ -2572,8 +2706,10 @@ var SI_HOST = (function () {
        ============================================================ */
 
     function actionLoadSelectedController() {
+        LOCK = null;
         var comp = activeComp();
         if (!comp) throw new Error("Open a composition first.");
+        markFollowedComp(comp);
         var layers = [], found = null, essentialLayer = null, i;
         try { layers = comp.selectedLayers || []; } catch (ignore) {}
         for (i = 0; i < layers.length; i++) {
@@ -2602,7 +2738,318 @@ var SI_HOST = (function () {
         throw new Error("Select a Master Control layer or a published precomp layer in the Timeline, then click Load.");
     }
 
+    /* ============================================================
+       Load Control picker
+       ============================================================ */
+
+    function compById(id) {
+        var item = findProjectItemById(id);
+        return (item && item instanceof CompItem) ? item : null;
+    }
+
+    function projectFolderPath(item) {
+        var parts = [], folder = null;
+        try { folder = item ? item.parentFolder : null; } catch (ignoreFolder) { folder = null; }
+        var root = null;
+        try { root = app.project.rootFolder; } catch (ignoreRoot) { root = null; }
+        var guard = 0;
+        while (folder && guard < 64) {
+            if (root && folder === root) break;
+            var name = "";
+            try { name = String(folder.name || ""); } catch (ignoreName) { name = ""; }
+            if (!name || name === "Root") break;
+            parts.unshift(name);
+            var next = null;
+            try { next = folder.parentFolder; } catch (ignoreParent) { next = null; }
+            if (!next || next === folder) break;
+            folder = next;
+            guard++;
+        }
+        return parts.join(" / ");
+    }
+
+    // Cheap pre-check before the heavier essentialControlsForLayer inspection:
+    // only precomp layers with Layer Overrides can expose Essential Properties.
+    function layerHasOverrideGroup(layer) {
+        if (!layer) return false;
+        try {
+            var group = layer.property("ADBE Layer Overrides");
+            if (!group) return false;
+            return group.numProperties > 0;
+        } catch (ignoreGroup) {
+            return false;
+        }
+    }
+
+    function essentialLoadedForComp(comp) {
+        return !!(comp && ESSENTIAL_LAYER_ID !== null && ESSENTIAL_COMP_ID !== null && String(ESSENTIAL_COMP_ID) === String(comp.id));
+    }
+
+    function loadableItemsForComp(comp) {
+        var items = [], i;
+        if (!comp) return items;
+        var essentialActive = essentialLoadedForComp(comp);
+        var list = controllerLayers(comp);
+        for (i = 0; i < list.length; i++) {
+            var ctl = list[i], count = 0;
+            try { count = readRegistry(ctl).length + readColourRegistry(ctl).length; } catch (ignoreCount) {}
+            items.push({
+                kind: "controller",
+                compId: comp.id,
+                controllerId: controllerId(ctl),
+                layerId: layerId(ctl),
+                name: layerName(ctl),
+                ownership: controllerOwnership(ctl),
+                count: count,
+                current: !essentialActive && String(CURRENT_ID) === String(controllerId(ctl))
+            });
+        }
+        for (i = 1; i <= comp.numLayers; i++) {
+            var layer = null;
+            try { layer = comp.layer(i); } catch (ignoreLayer) { layer = null; }
+            if (!layer || isController(layer)) continue;
+            if (!layerHasOverrideGroup(layer)) continue;
+            var controls = essentialControlsForLayer(comp, layer);
+            if (!controls.length) continue;
+            var sourceName = "";
+            try { if (layer.source && layer.source instanceof CompItem) sourceName = String(layer.source.name); } catch (ignoreSource) {}
+            items.push({
+                kind: "essential",
+                compId: comp.id,
+                layerId: layerId(layer),
+                name: layerName(layer),
+                sourceName: sourceName,
+                count: controls.length,
+                current: essentialActive && String(ESSENTIAL_LAYER_ID) === String(layerId(layer))
+            });
+        }
+        return items;
+    }
+
+    // Project compositions that contain at least one Master Control or
+    // published Essential Properties precomp layer.
+    function projectLoadableComps() {
+        var out = [], i, j;
+        var project = app.project;
+        if (!project) return out;
+        for (i = 1; i <= project.numItems; i++) {
+            var item = project.item(i);
+            if (!(item instanceof CompItem)) continue;
+            var controllerCount = 0, essentialCount = 0;
+            for (j = 1; j <= item.numLayers; j++) {
+                var layer = null;
+                try { layer = item.layer(j); } catch (ignoreLayer) { layer = null; }
+                if (!layer) continue;
+                if (isController(layer)) { controllerCount++; continue; }
+                if (!layerHasOverrideGroup(layer)) continue;
+                if (essentialControlsForLayer(item, layer).length) essentialCount++;
+            }
+            if (controllerCount || essentialCount) out.push({
+                id: item.id,
+                name: item.name,
+                folder: projectFolderPath(item),
+                controllerCount: controllerCount,
+                essentialCount: essentialCount
+            });
+        }
+        return out;
+    }
+
+    function selectedLoadTarget(comp) {
+        if (!comp) return null;
+        var layers = [];
+        try { layers = comp.selectedLayers || []; } catch (ignoreSel) {}
+        if (layers.length !== 1) return null;
+        var layer = layers[0];
+        if (isController(layer)) {
+            var cid = controllerId(layer);
+            return {
+                target: { kind: "controller", compId: comp.id, controllerId: cid, layerId: layerId(layer), name: layerName(layer) },
+                sameAsCurrent: !essentialLoadedForComp(comp) && String(CURRENT_ID) === String(cid)
+            };
+        }
+        if (!layerHasOverrideGroup(layer)) return null;
+        var controls = essentialControlsForLayer(comp, layer);
+        if (!controls.length) return null;
+        return {
+            target: { kind: "essential", compId: comp.id, layerId: layerId(layer), name: layerName(layer) },
+            sameAsCurrent: essentialLoadedForComp(comp) && String(ESSENTIAL_LAYER_ID) === String(layerId(layer))
+        };
+    }
+
+    function openCompById(compId) {
+        var requested = compById(compId);
+        if (!requested) throw new Error("That composition is no longer available.");
+        var current = activeComp();
+        if (current && String(current.id) === String(requested.id)) return current;
+        try { requested.openInViewer(); } catch (openErr) {}
+        var opened = activeComp();
+        return (opened && String(opened.id) === String(requested.id)) ? opened : requested;
+    }
+
+    function actionLoadPick(p) {
+        p = p || {};
+        if (p.project === true) {
+            var activeProjectPick = activeComp();
+            return SI_ok({
+                probe: false,
+                project: true,
+                hasComp: false,
+                comp: null,
+                activeCompId: activeProjectPick ? activeProjectPick.id : null,
+                selection: { layerCount: 0, target: null, sameAsCurrent: false, canDirect: false },
+                items: [],
+                comps: projectLoadableComps(),
+                includeState: false,
+                silent: true
+            });
+        }
+        var comp = activeComp(), openedComp = false;
+        if (p.compId !== undefined && p.compId !== null && p.compId !== "") {
+            var beforeId = comp ? String(comp.id) : "";
+            comp = openCompById(p.compId);
+            openedComp = beforeId !== String(comp.id);
+        }
+        // Opening another composition makes it the panel's active comp; clear
+        // the previous target so the opened comp resolves fresh (picker etc.).
+        if (openedComp) {
+            markFollowedComp(comp);
+            CURRENT_ID = null;
+            ESSENTIAL_COMP_ID = null;
+            ESSENTIAL_LAYER_ID = null;
+        }
+        var probeOnly = p.probe === true;
+        var sel = selectedLoadTarget(comp);
+        var layerCount = 0;
+        if (comp) { try { layerCount = (comp.selectedLayers || []).length; } catch (ignoreCount) {} }
+        var out = {
+            probe: probeOnly,
+            hasComp: !!comp,
+            openedComp: openedComp,
+            comp: comp ? { id: comp.id, name: comp.name } : null,
+            selection: {
+                layerCount: layerCount,
+                target: sel ? sel.target : null,
+                sameAsCurrent: sel ? !!sel.sameAsCurrent : false,
+                canDirect: !!(sel && !sel.sameAsCurrent)
+            },
+            items: [],
+            comps: [],
+            activeCompId: null
+        };
+        var activeEnd = activeComp();
+        out.activeCompId = activeEnd ? activeEnd.id : null;
+        if (probeOnly) {
+            out.includeState = false;
+            return SI_ok(out);
+        }
+        if (comp) out.items = loadableItemsForComp(comp);
+        if (!comp || !out.items.length) out.comps = projectLoadableComps();
+        return SI_ok(out);
+    }
+
+    function actionLoadTarget(p) {
+        LOCK = null;
+        p = p || {};
+        var comp = activeComp();
+        if (p.compId !== undefined && p.compId !== null && p.compId !== "") comp = openCompById(p.compId);
+        if (!comp) throw new Error("Open a composition first.");
+        markFollowedComp(comp);
+        var kind = String(p.kind || "");
+        if (kind === "essential") {
+            var layer = findLayerById(comp, p.layerId);
+            if (!layer) throw new Error("That layer is no longer available.");
+            if (!essentialControlsForLayer(comp, layer).length) throw new Error("That layer no longer has Essential Properties.");
+            ESSENTIAL_COMP_ID = comp.id;
+            ESSENTIAL_LAYER_ID = layer.id;
+            selectLayerOnly(comp, layer);
+            return SI_ok({ message: "Loaded Essential Properties from “" + layerName(layer) + "”." });
+        }
+        if (kind === "controller") {
+            var ctl = findControllerById(comp, p.controllerId);
+            if (!ctl) throw new Error("That Master Control is no longer available.");
+            ESSENTIAL_COMP_ID = null;
+            ESSENTIAL_LAYER_ID = null;
+            CURRENT_ID = controllerId(ctl);
+            selectLayerOnly(comp, ctl);
+            return SI_ok({ message: "Loaded “" + layerName(ctl) + "”." });
+        }
+        throw new Error("Choose a control to load.");
+    }
+
+    function actionSetPanelLock(p) {
+        p = p || {};
+        var comp = compById(p.compId);
+        if (!comp) throw new Error("The composition to lock is no longer available.");
+        if (p.kind === "controller") {
+            var ctl = findControllerById(comp, p.id);
+            if (!ctl) throw new Error("The Master Control to lock is no longer available.");
+            LOCK = { kind: "controller", compId: comp.id, id: controllerId(ctl), name: layerName(ctl) };
+            CURRENT_ID = controllerId(ctl);
+            ESSENTIAL_COMP_ID = null;
+            ESSENTIAL_LAYER_ID = null;
+        } else if (p.kind === "essential") {
+            var layer = findLayerById(comp, p.layerId);
+            if (!layer || !layerHasOverrideGroup(layer) || !essentialControlsForLayer(comp, layer).length) {
+                throw new Error("That Essential Properties precomp is no longer available.");
+            }
+            LOCK = { kind: "essential", compId: comp.id, layerId: layer.id, name: layerName(layer) };
+            ESSENTIAL_COMP_ID = comp.id;
+            ESSENTIAL_LAYER_ID = layer.id;
+        } else {
+            throw new Error("Choose a control to lock.");
+        }
+        return SI_ok({ silent: true, includeState: false });
+    }
+
+    function actionClearPanelLock() {
+        LOCK = null;
+        return SI_ok({ silent: true, includeState: false });
+    }
+
+    // Lightweight read-only lookup used while the Load Control picker is open.
+    function actionActiveCompInfo() {
+        var comp = activeComp();
+        return SI_ok({ comp: comp ? { id: comp.id, name: comp.name } : null, silent: true, includeState: false });
+    }
+
+    // Called when an unlocked panel follows a new active composition:
+    // one loadable target auto-loads, several open the picker, none shows the
+    // splash. A single Timeline-selected loadable layer is left to poll
+    // selection auto-load so selection always beats the picker.
+    function actionAutoLoadForComp() {
+        if (LOCK) return SI_ok({ action: "none", silent: true, includeState: false });
+        var comp = activeComp();
+        if (!comp) return SI_ok({ action: "none", silent: true, includeState: false });
+        var selected = [];
+        try { selected = comp.selectedLayers || []; } catch (ignoreSel) { selected = []; }
+        if (selected.length === 1) {
+            var picked = selected[0];
+            if (isController(picked)) return SI_ok({ action: "none", silent: true, includeState: false });
+            if (layerHasOverrideGroup(picked) && essentialControlsForLayer(comp, picked).length) {
+                return SI_ok({ action: "none", silent: true, includeState: false });
+            }
+        }
+        var items = loadableItemsForComp(comp);
+        if (!items.length) return SI_ok({ action: "none", silent: true, includeState: false });
+        if (items.length === 1) {
+            var one = items[0];
+            markFollowedComp(comp);
+            if (one.kind === "controller") {
+                ESSENTIAL_COMP_ID = null;
+                ESSENTIAL_LAYER_ID = null;
+                CURRENT_ID = one.controllerId;
+            } else {
+                ESSENTIAL_COMP_ID = comp.id;
+                ESSENTIAL_LAYER_ID = one.layerId;
+            }
+            return SI_ok({ action: "loaded", kind: one.kind, layerId: one.layerId, controllerId: one.controllerId || "", name: one.name, silent: true });
+        }
+        return SI_ok({ action: "picker", compId: comp.id, compName: comp.name, count: items.length, silent: true, includeState: false });
+    }
+
     function actionCreateSwitch(p) {
+        requireAuthoringContext();
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
         var name = trimText(p.name);
         if (!name) throw new Error("Enter a Switch name.");
@@ -2730,6 +3177,7 @@ var SI_HOST = (function () {
     }
 
     function actionAddItems(p) {
+        requireAuthoringContext();
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
         var switchName = p.name;
         var found = getSwitchEntry(ctl, switchName), entry = found.entry, reg = found.reg;
@@ -2830,7 +3278,7 @@ var SI_HOST = (function () {
     }
 
     function actionRemoveSwitch(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         var ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Switch first.");
         var reg = readRegistry(ctl), ix = regIndex(reg, p.name);
@@ -2862,7 +3310,7 @@ var SI_HOST = (function () {
     }
 
     function actionRenameSwitch(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         var ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose an existing Switch.");
         var oldName = p.name, newName = trimText(p.to);
@@ -2957,7 +3405,7 @@ var SI_HOST = (function () {
     }
 
     function actionRemoveItem(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         var ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Switch first.");
         var found = getSwitchEntry(ctl, p.name), entry = found.entry, reg = found.reg;
@@ -3107,6 +3555,7 @@ var SI_HOST = (function () {
     }
 
     function actionAddArtwork(p) {
+        requireAuthoringContext();
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
         var found = getSwitchEntry(ctl, p.name), entry = found.entry;
         var index = parseInt(p.index, 10);
@@ -3352,6 +3801,8 @@ var SI_HOST = (function () {
     }
     function actionRenderSwitchThumbnails(p) {
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
+        var prevActive = null;
+        try { prevActive = app.project ? app.project.activeItem : null; } catch (ignorePrevActive) {}
         var found = getSwitchEntry(ctl, p.name), entry = found.entry;
         var only = (p.index === undefined || p.index === null || p.index === "") ? null : parseInt(p.index, 10);
         if (only !== null && (only < 0 || only >= entry.labels.length)) throw new Error("SwitchyItchy could not find that Item.");
@@ -3390,7 +3841,7 @@ var SI_HOST = (function () {
         } finally {
             if (dup) { try { dup.remove(); } catch (ignoreRemove) {} }
             app.endUndoGroup();
-            try { if (app.project.activeItem !== comp) comp.openInViewer(); } catch (ignoreActive) {}
+            restoreActiveItem(prevActive, comp);
         }
         // Only a full render knows every tile has been regenerated, so only then
         // is it safe to remove older generations. A single-tile refresh may be
@@ -3412,13 +3863,14 @@ var SI_HOST = (function () {
     }
 
     function actionSelectLayerById(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var id = Number(p.layerId), target = null;
         for (var i = 1; i <= comp.numLayers; i++) {
             try { if (Number(comp.layer(i).id) === id) target = comp.layer(i); } catch (ignore) {}
         }
         if (!target) throw new Error("That artwork layer is no longer in this composition.");
+        focusCompInViewer(comp);
         selectLayerOnly(comp, target);
         return SI_ok({ silent: true });
     }
@@ -3428,6 +3880,7 @@ var SI_HOST = (function () {
         var found = getSwitchEntry(ctl, p.name), entry = found.entry;
         var index = parseInt(p.index, 10);
         if (index < 0 || index >= entry.labels.length) throw new Error("SwitchyItchy could not find that Item.");
+        focusCompInViewer(comp);
         var hits = linkedStateLayers(comp, ctl.name, p.name, entry, index);
         for (var i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         for (var j = 0; j < hits.length; j++) hits[j].selected = true;
@@ -3445,13 +3898,14 @@ var SI_HOST = (function () {
                 if (!seen[key]) { seen[key] = true; hits.push(linked[j]); }
             }
         }
+        focusCompInViewer(comp);
         for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         for (i = 0; i < hits.length; i++) hits[i].selected = true;
         return SI_ok({ silent: true });
     }
 
     function actionSelectColorLinks(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var layerNeedle = 'thisComp.layer("' + esc(ctl.name) + '")',
             effectNeedle = 'effect("' + esc(p.name) + '")',
@@ -3469,16 +3923,18 @@ var SI_HOST = (function () {
             });
             if (matched) hits.push(layer);
         }
+        focusCompInViewer(comp);
         for (i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
         for (i = 0; i < hits.length; i++) hits[i].selected = true;
         return SI_ok({ silent: true });
     }
 
     function actionSelectColorProperty(p) {
-        var comp = activeComp();
+        var comp = sessionComp();
         if (!comp) throw new Error("Open a composition first.");
         var prop = resolveRef(comp, p.ref);
         if (!prop) throw new Error("That color property is no longer available.");
+        focusCompInViewer(comp);
         selectColorProperty(comp, prop);
         return SI_ok({ silent: true });
     }
@@ -3549,6 +4005,7 @@ var SI_HOST = (function () {
        ============================================================ */
 
     function actionCreateColor(p) {
+        requireAuthoringContext();
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
         var base = trimText(p.name);
         if (!base) throw new Error("Enter a Color name.");
@@ -3662,6 +4119,7 @@ var SI_HOST = (function () {
     }
 
     function actionAddColors(p) {
+        requireAuthoringContext();
         var ctx = currentContext(), comp = ctx.comp, ctl = ctx.ctl;
         var targets = colorTargetsFromPayload(comp, ctl, p);
         if (!targets.length) {
@@ -3687,7 +4145,7 @@ var SI_HOST = (function () {
     }
 
     function actionUnlinkColor(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var prop = resolveRef(comp, p.ref);
         if (!prop) throw new Error("That color property is no longer available.");
@@ -3708,7 +4166,7 @@ var SI_HOST = (function () {
     }
 
     function actionSetColor(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var fx = findEffect(ctl, p.name);
         if (!fx || fx.matchName !== "ADBE Color Control") throw new Error("The selected master color could not be found.");
@@ -3731,7 +4189,7 @@ var SI_HOST = (function () {
     }
 
     function actionSetColorLive(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var fx = findEffect(ctl, p.name);
         if (!fx || fx.matchName !== "ADBE Color Control") throw new Error("The selected master color could not be found.");
@@ -3754,7 +4212,7 @@ var SI_HOST = (function () {
     }
 
     function actionRenameColor(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Color first.");
         var newName = trimText(p.to);
         if (!newName) throw new Error("Enter a Color name.");
@@ -3769,7 +4227,7 @@ var SI_HOST = (function () {
     }
 
     function actionRemoveColor(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var reg = readColourRegistry(ctl), ix = colourRegistryIndex(reg, p.name);
         if (ix < 0) throw new Error("SwitchyItchy could not find that Color.");
@@ -3845,7 +4303,8 @@ var SI_HOST = (function () {
     }
 
     function actionSpillColor(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        requireAuthoringContext();
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl || !p.name) throw new Error("Choose a Color first.");
         var fx = findEffect(ctl, p.name);
         if (!fx) throw new Error("The selected master color could not be found.");
@@ -3874,7 +4333,7 @@ var SI_HOST = (function () {
        ============================================================ */
 
     function actionPublish(p) {
-        var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+        var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
         if (!comp || !ctl) throw new Error("Choose a Master Control first.");
         var target = targetCompById(p.targetId);
         if (!target) throw new Error("Choose a target composition first.");
@@ -3951,7 +4410,7 @@ var SI_HOST = (function () {
         switch (action) {
             case "state": return SI_ok({});
             case "refresh": {
-                var comp = activeComp(), ctl = comp ? pickController(comp) : null;
+                var comp = sessionComp(), ctl = comp ? pickController(comp) : null;
                 if (comp && ctl) {
                     var stable = controllerId(ctl);
                     try { reconcileManagedEffectNames(comp, ctl); } catch (ignore) {}
@@ -3960,10 +4419,13 @@ var SI_HOST = (function () {
                 return SI_ok({ silent: true });
             }
             case "setController": {
-                var c2 = activeComp();
+                var c2 = sessionComp();
                 if (!c2) throw new Error("Open a composition first.");
                 var targetCtl = findControllerById(c2, p.id);
                 if (!targetCtl) throw new Error("That Master Control is no longer available.");
+                markFollowedComp(c2);
+                ESSENTIAL_COMP_ID = null;
+                ESSENTIAL_LAYER_ID = null;
                 CURRENT_ID = controllerId(targetCtl);
                 return SI_ok({ silent: true });
             }
@@ -3978,6 +4440,12 @@ var SI_HOST = (function () {
             }
             case "createController": return actionCreateController(p);
             case "loadController": return actionLoadSelectedController();
+            case "loadPick": return actionLoadPick(p);
+            case "loadTarget": return actionLoadTarget(p);
+            case "setPanelLock": return actionSetPanelLock(p);
+            case "clearPanelLock": return actionClearPanelLock(p);
+            case "activeCompInfo": return actionActiveCompInfo();
+            case "autoLoadForComp": return actionAutoLoadForComp();
             case "adoptSelected": return actionAdoptSelected();
             case "renameController": return actionRenameController(p);
             case "removeController": return actionRemoveController(p);
@@ -4056,11 +4524,12 @@ var SI_HOST = (function () {
 
     function boot(preferId) {
         try {
+            LOCK = null;
             if (preferId) {
                 var comp = activeComp();
                 if (comp) {
                     var ctl = findControllerById(comp, preferId);
-                    if (ctl) CURRENT_ID = controllerId(ctl);
+                    if (ctl) { markFollowedComp(comp); CURRENT_ID = controllerId(ctl); }
                 }
             }
             return JSONX.stringify(buildState());

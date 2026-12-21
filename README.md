@@ -9,7 +9,9 @@ Instead of digging through layers and effect properties, you get a clean set of 
 - **Master Controls** keep a whole rig in one place.
 - **Switches** group artwork into dropdown items or slider states.
 - **Colours** link fills and strokes to one master colour.
-- **Essential Properties** lets you control published precomp layers in a read-only view.
+- **Essential Properties** lets you control published precomp layers in a read-only view, with the same session lock as Master Controls. When you select an unlocked composition, a single Essential Properties precomp loads automatically; when there are several, the Load Control picker opens for that composition. Selecting a single Essential precomp layer in the Timeline auto-loads it, and selecting a single Master Control layer switches back.
+- **Persistent lock** pins the panel to the locked Master Control or precomp for the session, even while you switch compositions. Selection-based rig edits are guarded while the locked composition isn't active.
+- **Load Control picker** opens automatically when an unlocked composition has more than one loadable target (any mix of Master Controls and Essential Properties precomps); a composition with exactly one auto-loads it. The active-composition picker is titled **Load Control** and lists **Controls in “Comp”** (Master Controls in cyan, Essential Properties precomps in bright green) with count chips. A separate **Choose a Composition** picker lists project compositions that contain controls with `All / Master Control / Essential` filter pills; it opens when no composition is active, from the empty-composition splash button, or via **Back** from a composition's controls. While either picker is open it follows the composition selected in After Effects: switching to a composition with controls updates the picker in place, and switching from a composition's controls to an empty composition closes the picker to that composition's **No controls** splash. An empty composition shows only the splash (title `No controls in “Comp”`, one short body line, `New Master Control` and `Choose another composition…` buttons) and never opens the picker automatically.
 - **Publish** pushes eligible controls to Essential Graphics.
 - **Keying** lets you key controls at the playhead with Ctrl/Cmd+click or Live key.
 - **Thumbnail scale** lets you resize preview tiles from large cards to a compact list view.
@@ -27,7 +29,7 @@ The same package works on both Windows and macOS. If the extension doesn't appea
 ## Quick start
 
 1. Open the composition that contains your rig.
-2. Select a layer and create a **Master Control**, or load an existing one.
+2. Select a layer and create a **Master Control**, or use **Load Control…** to pick an existing Master Control or Essential Properties precomp — even with nothing selected.
 3. Select artwork layers and add a **Switch**. Choose dropdown or slider and give each state a clear name.
 4. Add a **Color** and link the fills or strokes you want to control.
 5. Key a control with **Ctrl/Cmd+click**, or turn on **Live key** and click a tile.

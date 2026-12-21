@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchyItchy — Bright Green vs Muted Pine comparison</title>
+<style>
+    :root {
+        --bg:#1e1f22; --elev:#232428; --surface:#2b2d31; --surface-2:#303237; --hover:#35373c; --inset:#1a1b1e;
+        --line:#3f4147; --line-soft:#33353a; --text:#f2f3f5; --sub:#b5bac1; --muted:#80848e;
+        --accent:#339eff; --accent-2:#6bdcff; --accent-soft:rgba(51,158,255,.14);
+        --warn:#f0b95c; --danger:#ed6a6a;
+        --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; min-height:100%; }
+    body { background:#141518; color:var(--text); font:12px/1.4 var(--font); -webkit-font-smoothing:antialiased; padding:18px 20px 34px; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+
+    .brief { max-width:1080px; margin:0 auto 16px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .brief h1 { margin:0; font-size:14px; font-weight:700; letter-spacing:-.01em; }
+    .brief p { margin:0; color:var(--muted); font-size:10.5px; }
+
+    .stage { display:flex; flex-wrap:wrap; gap:22px; align-items:flex-start; justify-content:center; }
+    .col { width:512px; max-width:100%; display:flex; flex-direction:column; gap:8px;
+        --g:#6fb397; --g-soft:rgba(111,179,151,.12); --g-border:rgba(111,179,151,.36); --g-line:rgba(111,179,151,.26); --g-glow:rgba(111,179,151,.20); }
+    .col.bright { --g:#5dd39e; --g-soft:rgba(93,211,158,.12); --g-border:rgba(93,211,158,.28); --g-line:rgba(93,211,158,.28); --g-glow:rgba(93,211,158,.14); }
+    .col-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 2px; }
+    .col-head h2 { margin:0; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text); display:flex; align-items:center; gap:7px; }
+    .col-head .swatch { width:11px; height:11px; border-radius:3px; background:var(--g); border:1px solid rgba(255,255,255,.16); }
+    .col-head .hex { font-family:ui-monospace,Consolas,monospace; font-size:9.5px; color:var(--muted); }
+    .col-head .tag { font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+    .col.bright .col-head .tag { color:#9fb3aa; }
+    .col.pine .col-head .tag { color:var(--g); }
+
+    .panel { border:1px solid #34373d; border-radius:10px; background:var(--bg); box-shadow:0 16px 40px rgba(0,0,0,.45); overflow:hidden; }
+    .block { padding:14px 14px 15px; }
+    .block + .block { border-top:1px solid var(--line-soft); }
+    .block-label { margin:0 0 10px; font-size:8.5px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; color:var(--muted); }
+
+    /* Controller / Essential header */
+    .controller-row { display:flex; align-items:center; gap:10px; }
+    .app-tile { display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--g-border); border-radius:10px; background:var(--g-soft); color:var(--g); flex:none; }
+    .app-tile .ic { width:20px; height:20px; }
+    .controller-copy { min-width:0; flex:1; }
+    .controller-name-row { display:flex; align-items:center; gap:6px; min-width:0; }
+    .controller-name { font-size:15px; font-weight:700; letter-spacing:-.01em; }
+    .badge { display:inline-flex; align-items:center; height:18px; padding:0 5px; border:1px solid var(--g-border); border-radius:4px; background:var(--g-soft); color:var(--g); font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+    .controller-meta { margin-top:2px; color:var(--muted); font-size:10px; }
+    .header-actions { display:flex; align-items:center; gap:4px; margin-left:auto; flex:none; }
+    .hdr-btn { display:grid; place-items:center; width:30px; height:30px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--sub); }
+    .hdr-btn:hover { background:var(--hover); color:var(--text); }
+    .hdr-btn.locked { color:var(--g); border-color:var(--g-border); background:var(--g-soft); }
+    .hdr-btn .ic { width:16px; height:16px; }
+
+    .section-head { display:flex; align-items:center; gap:6px; margin:14px 1px 7px; }
+    .section-title { font-size:10px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--sub); }
+    .count-pill { display:inline-grid; place-items:center; min-width:17px; height:17px; padding:0 5px; border:1px solid var(--line); border-radius:999px; background:var(--inset); color:var(--muted); font-size:8.5px; font-weight:800; }
+    .readonly { margin-left:auto; display:inline-flex; align-items:center; gap:3px; color:var(--g); font-size:10px; font-weight:600; }
+    .readonly .ic { width:11px; height:11px; }
+
+    .control-card { display:flex; align-items:center; gap:9px; padding:10px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+    .type-tile { display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line); border-radius:7px; background:var(--inset); flex:none; }
+    .type-tile .ic { width:17px; height:17px; }
+    .type-tile.dropdown { color:#7cc2ff; border-color:rgba(51,158,255,.28); background:rgba(51,158,255,.07); }
+    .control-copy { min-width:0; flex:1; }
+    .control-title-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .control-name { font-size:12.5px; font-weight:700; }
+    .type-chip { display:inline-flex; align-items:center; height:16px; padding:0 4px; border:1px solid var(--line); border-radius:3px; font-size:8.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; }
+    .type-chip.dropdown { color:#7cc2ff; border-color:rgba(51,158,255,.28); background:rgba(51,158,255,.07); }
+    .control-meta { display:flex; align-items:center; gap:5px; margin-top:3px; color:var(--muted); font-size:10px; flex-wrap:wrap; }
+    .meta-sep { width:1px; height:9px; background:var(--line); display:inline-block; }
+
+    .green-mark { display:inline-flex; align-items:center; gap:3px; color:var(--g); font-weight:600; white-space:nowrap; }
+    .green-mark .ic { width:11px; height:11px; }
+
+    /* Pushed / Published rows */
+    .mark-table { display:flex; flex-direction:column; gap:8px; }
+    .mark-row { display:flex; align-items:center; gap:8px; min-height:30px; padding:6px 9px; border:1px solid var(--line-soft); border-radius:7px; background:var(--surface); }
+    .mark-row .ctx { color:var(--muted); font-size:9px; width:98px; flex:none; }
+    .mark-row .sample { display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0; }
+    .pub-status { display:inline-flex; align-items:center; gap:3px; color:var(--g); font-size:10px; font-weight:600; white-space:nowrap; }
+    .pub-status .ic { width:11px; height:11px; }
+    .detail-sub { display:inline-flex; align-items:center; gap:5px; color:var(--sub); font-size:10px; flex-wrap:wrap; }
+    .detail-sub .green-mark { font-weight:600; }
+    .published-text { color:var(--g); font-size:10px; font-weight:600; display:inline-flex; align-items:center; gap:3px; }
+
+    /* Status / toast */
+    .status-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .status-pill { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--inset); font-size:9px; letter-spacing:.03em; color:var(--sub); white-space:nowrap; }
+    .status-dot { width:6px; height:6px; border-radius:50%; background:var(--g); box-shadow:0 0 0 2px var(--g-glow); flex:none; }
+    .toast { display:flex; align-items:flex-start; gap:8px; width:100%; max-width:390px; padding:8px 11px; border:1px solid var(--g-line); border-radius:8px; background:rgba(43,45,49,.98); color:var(--text); font-size:12px; line-height:1.4; }
+    .toast .ic { width:15px; height:15px; margin-top:1px; color:var(--g); }
+    .toast + .toast { margin-top:7px; }
+    .toast.plain { border-color:var(--g-line); }
+    .toast-message { min-width:0; flex:1; }
+    .status-note { margin:8px 0 0; color:var(--muted); font-size:9.5px; line-height:1.45; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-joystick" viewBox="0 0 24 24"><path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+</svg>
+
+<div class="brief">
+    <h1>SwitchyItchy — Bright green vs Muted Pine across all success/essential cues</h1>
+    <p>Same components side by side. Left = current #5dd39e. Right = proposed #6fb397 everywhere (Essential icon, badge, Read-only, Pushed, Published, OK dot, success toast).</p>
+</div>
+
+<div class="stage">
+
+    <!-- BRIGHT GREEN -->
+    <div class="col bright">
+        <div class="col-head">
+            <h2><span class="swatch"></span>Bright green</h2>
+            <span class="hex">#5dd39e</span>
+            <span class="tag">Current success green</span>
+        </div>
+        <div class="panel">
+            <div class="block">
+                <p class="block-label">Essential Properties · header + label</p>
+                <div class="controller-row">
+                    <div class="app-tile"><svg class="ic"><use href="#i-layers"/></svg></div>
+                    <div class="controller-copy">
+                        <div class="controller-name-row"><span class="controller-name">Eyes</span><span class="badge">Essential</span></div>
+                        <div class="controller-meta">Precomp</div>
+                    </div>
+                    <div class="header-actions">
+                        <button class="hdr-btn locked" data-tip="Locked to Eyes"><svg class="ic"><use href="#i-lock"/></svg></button>
+                        <button class="hdr-btn"><svg class="ic"><use href="#i-more"/></svg></button>
+                    </div>
+                </div>
+                <div class="section-head"><span class="section-title">Controls</span><span class="count-pill">1</span><span class="readonly"><svg class="ic"><use href="#i-lock"/></svg>Read-only</span></div>
+                <div class="control-card">
+                    <div class="type-tile dropdown"><svg class="ic"><use href="#i-joystick"/></svg></div>
+                    <div class="control-copy">
+                        <div class="control-title-row"><span class="control-name">MCTRL_momEyes • Eyes</span><span class="type-chip dropdown">Drop-down</span></div>
+                        <div class="control-meta"><span>2 items</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="block">
+                <p class="block-label">Pushed · Published</p>
+                <div class="mark-table">
+                    <div class="mark-row">
+                        <span class="ctx">Control card</span>
+                        <span class="sample"><span class="control-name" style="font-size:12px">Outfit</span><span class="type-chip dropdown">Drop-down</span><span class="control-meta" style="margin:0"><span>3 items</span><span class="meta-sep"></span><span class="meta-sep"></span><span class="green-mark"><svg class="ic"><use href="#i-check"/></svg>Pushed</span></span></span>
+                    </div>
+                    <div class="mark-row">
+                        <span class="ctx">Detail subtitle</span>
+                        <span class="sample"><span class="detail-sub"><span>Outfit</span><span style="color:var(--line)">•</span><span>2 linked layers</span><span style="color:var(--line)">•</span><span class="green-mark"><svg class="ic"><use href="#i-check"/></svg>Published</span></span></span>
+                    </div>
+                    <div class="mark-row">
+                        <span class="ctx">Publish page</span>
+                        <span class="sample"><span class="control-name" style="font-size:12px">Outfit</span><span class="pub-status"><svg class="ic"><use href="#i-check"/></svg>Published</span></span>
+                    </div>
+                </div>
+            </div>
+            <div class="block">
+                <p class="block-label">OK dot · success toast</p>
+                <div class="status-row">
+                    <span class="status-pill"><span class="status-dot"></span>Live</span>
+                    <span class="status-pill"><span class="status-dot"></span>Connected to “Eyes”.</span>
+                </div>
+                <div style="margin-top:10px">
+                    <div class="toast"><svg class="ic"><use href="#i-check"/></svg><span class="toast-message">Loaded Essential Properties from “Eyes”.</span></div>
+                    <div class="toast plain"><svg class="ic"><use href="#i-check"/></svg><span class="toast-message">Panel locked to “Eyes”.</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MUTED PINE -->
+    <div class="col pine">
+        <div class="col-head">
+            <h2><span class="swatch"></span>Muted Pine</h2>
+            <span class="hex">#6fb397</span>
+            <span class="tag">Proposed everywhere</span>
+        </div>
+        <div class="panel">
+            <div class="block">
+                <p class="block-label">Essential Properties · header + label</p>
+                <div class="controller-row">
+                    <div class="app-tile"><svg class="ic"><use href="#i-layers"/></svg></div>
+                    <div class="controller-copy">
+                        <div class="controller-name-row"><span class="controller-name">Eyes</span><span class="badge">Essential</span></div>
+                        <div class="controller-meta">Precomp</div>
+                    </div>
+                    <div class="header-actions">
+                        <button class="hdr-btn locked" data-tip="Locked to Eyes"><svg class="ic"><use href="#i-lock"/></svg></button>
+                        <button class="hdr-btn"><svg class="ic"><use href="#i-more"/></svg></button>
+                    </div>
+                </div>
+                <div class="section-head"><span class="section-title">Controls</span><span class="count-pill">1</span><span class="readonly"><svg class="ic"><use href="#i-lock"/></svg>Read-only</span></div>
+                <div class="control-card">
+                    <div class="type-tile dropdown"><svg class="ic"><use href="#i-joystick"/></svg></div>
+                    <div class="control-copy">
+                        <div class="control-title-row"><span class="control-name">MCTRL_momEyes • Eyes</span><span class="type-chip dropdown">Drop-down</span></div>
+                        <div class="control-meta"><span>2 items</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="block">
+                <p class="block-label">Pushed · Published</p>
+                <div class="mark-table">
+                    <div class="mark-row">
+                        <span class="ctx">Control card</span>
+                        <span class="sample"><span class="control-name" style="font-size:12px">Outfit</span><span class="type-chip dropdown">Drop-down</span><span class="control-meta" style="margin:0"><span>3 items</span><span class="meta-sep"></span><span class="meta-sep"></span><span class="green-mark"><svg class="ic"><use href="#i-check"/></svg>Pushed</span></span></span>
+                    </div>
+                    <div class="mark-row">
+                        <span class="ctx">Detail subtitle</span>
+                        <span class="sample"><span class="detail-sub"><span>Outfit</span><span style="color:var(--line)">•</span><span>2 linked layers</span><span style="color:var(--line)">•</span><span class="green-mark"><svg class="ic"><use href="#i-check"/></svg>Published</span></span></span>
+                    </div>
+                    <div class="mark-row">
+                        <span class="ctx">Publish page</span>
+                        <span class="sample"><span class="control-name" style="font-size:12px">Outfit</span><span class="pub-status"><svg class="ic"><use href="#i-check"/></svg>Published</span></span>
+                    </div>
+                </div>
+            </div>
+            <div class="block">
+                <p class="block-label">OK dot · success toast</p>
+                <div class="status-row">
+                    <span class="status-pill"><span class="status-dot"></span>Live</span>
+                    <span class="status-pill"><span class="status-dot"></span>Connected to “Eyes”.</span>
+                </div>
+                <div style="margin-top:10px">
+                    <div class="toast"><svg class="ic"><use href="#i-check"/></svg><span class="toast-message">Loaded Essential Properties from “Eyes”.</span></div>
+                    <div class="toast plain"><svg class="ic"><use href="#i-check"/></svg><span class="toast-message">Panel locked to “Eyes”.</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

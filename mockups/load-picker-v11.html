@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchyItchy — Load Control modal separation v11</title>
+<style>
+    :root {
+        --bg:#1e1f22; --elev:#232428; --surface:#2b2d31; --surface-2:#303237; --hover:#35373c; --inset:#1a1b1e;
+        --line:#3f4147; --line-soft:#33353a; --text:#f2f3f5; --sub:#b5bac1; --muted:#80848e;
+        --accent:#339eff; --accent-2:#6bdcff; --accent-soft:rgba(51,158,255,.14);
+        --success:#5dd39e; --success-soft:rgba(93,211,158,.12); --success-line:rgba(93,211,158,.36);
+        --warn:#f0b95c; --danger:#ed6a6a;
+        --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; min-height:100%; }
+    body { background:#141518; color:var(--text); font:12px/1.4 var(--font); -webkit-font-smoothing:antialiased; padding:18px 20px 34px; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+
+    .brief { max-width:1000px; margin:0 auto 16px; }
+    .brief h1 { margin:0 0 3px; font-size:14px; font-weight:700; letter-spacing:-.01em; }
+    .brief p { margin:0; color:var(--muted); font-size:10.5px; }
+
+    .stage { display:grid; grid-template-columns:repeat(2, 460px); gap:22px 26px; justify-content:center; }
+    .specimen { display:flex; flex-direction:column; gap:7px; width:460px; max-width:100%; }
+    .specimen-cap { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:0 2px; }
+    .specimen-cap b { color:var(--sub); font-weight:700; }
+
+    .panel {
+        width:460px; max-width:100%; height:572px; overflow:hidden; display:flex; flex-direction:column; position:relative;
+        border:1px solid #34373d; border-radius:10px; background:var(--bg); box-shadow:0 22px 56px rgba(0,0,0,.5);
+    }
+    .topbar { display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 12px; border-bottom:1px solid var(--line); background:rgba(30,31,34,.94); flex:0 0 auto; }
+    .brand-word { font-family:ui-monospace,Consolas,monospace; font-weight:800; font-size:17px; letter-spacing:.07em; color:var(--accent); white-space:nowrap; }
+
+    /* dimmed app behind modal */
+    .view { flex:1; padding:14px 12px; display:flex; flex-direction:column; gap:12px; opacity:.27; filter:saturate(.6); pointer-events:none; }
+    .ghost-head { display:flex; align-items:center; gap:10px; }
+    .ghost-tile { width:34px; height:34px; border-radius:8px; border:1px solid var(--line); background:var(--surface); }
+    .ghost-line { height:10px; border-radius:4px; background:var(--surface-2); }
+    .ghost-card { height:56px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+    .ghost-card.short { height:42px; }
+
+    .overlay { position:absolute; inset:0; background:rgba(14,15,18,.58); display:flex; align-items:flex-start; justify-content:center; padding:66px 34px 22px; }
+    .modal { width:100%; max-width:388px; border:1px solid #484b52; border-radius:10px; background:var(--elev); box-shadow:0 16px 44px rgba(0,0,0,.55); overflow:hidden; display:flex; flex-direction:column; }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; padding:11px 12px; border-bottom:1px solid var(--line-soft); }
+    .modal-title { margin:0; font-size:15px; font-weight:700; letter-spacing:-.01em; }
+    .modal-close { display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--sub); }
+    .modal-close .ic { width:15px; height:15px; }
+    .modal-body { padding:12px 13px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+    .modal-foot { display:flex; align-items:center; justify-content:flex-end; gap:6px; padding:10px 12px; border-top:1px solid var(--line-soft); background:rgba(30,31,34,.4); }
+    .modal-hint { margin:0; color:var(--muted); font-size:10px; line-height:1.5; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:29px; padding:0 11px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--sub); font-size:11px; font-weight:600; }
+    .btn.primary { border-color:rgba(51,158,255,.42); background:var(--accent-soft); color:var(--text); }
+    .btn.ghost { border-color:var(--line); background:var(--inset); color:var(--sub); }
+    .btn .ic { width:13px; height:13px; }
+    .modal-kicker { display:flex; align-items:center; gap:6px; margin:0; font-size:9px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+    .modal-kicker .ic { width:12px; height:12px; color:var(--accent); }
+
+    /* Project composition picker */
+    .filters { display:flex; flex-wrap:wrap; gap:5px; }
+    .filter { display:inline-flex; align-items:center; gap:5px; height:23px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--inset); color:var(--sub); font-size:9.5px; font-weight:700; white-space:nowrap; }
+    .filter .dot { width:6px; height:6px; border-radius:50%; }
+    .filter .dot.mc { background:var(--accent-2); }
+    .filter .dot.ep { background:var(--success); }
+    .filter .n { color:var(--muted); }
+    .filter.active { color:var(--text); border-color:rgba(51,158,255,.48); background:var(--accent-soft); }
+    .comp-list { display:flex; flex-direction:column; gap:3px; }
+    .comp-row { display:flex; align-items:center; gap:9px; width:100%; padding:7px 8px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; }
+    .comp-row.hot { background:var(--hover); border-color:var(--line); }
+    .comp-tile { width:28px; height:28px; border-radius:7px; display:grid; place-items:center; background:var(--surface); border:1px solid var(--line); color:var(--sub); flex:0 0 auto; }
+    .comp-tile .ic { width:14px; height:14px; }
+    .comp-tile.mc { color:var(--accent-2); border-color:rgba(107,220,255,.30); background:rgba(107,220,255,.08); }
+    .comp-tile.ep { color:var(--success); border-color:var(--success-line); background:var(--success-soft); }
+    .comp-tile.both { color:var(--sub); border-color:#454850; background:linear-gradient(90deg, rgba(107,220,255,.16) 0 50%, var(--success-soft) 50% 100%); }
+    .comp-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .comp-top { display:flex; align-items:baseline; gap:8px; min-width:0; }
+    .comp-name { font-size:12.5px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .comp-folder { margin-left:auto; color:var(--muted); font-size:9px; letter-spacing:.02em; white-space:nowrap; }
+    .chips { display:flex; flex-wrap:wrap; gap:4px; }
+    .chip { display:inline-flex; align-items:center; gap:4px; height:19px; padding:0 6px; border:1px solid var(--line); border-radius:4px; font-size:9.5px; font-weight:700; white-space:nowrap; }
+    .chip .ic { width:11px; height:11px; stroke-width:2; }
+    .chip .n { font-weight:800; }
+    .chip.mc { color:var(--accent-2); border-color:rgba(107,220,255,.32); background:rgba(107,220,255,.09); }
+    .chip.ep { color:var(--success); border-color:var(--success-line); background:var(--success-soft); }
+    .chev { color:var(--muted); display:grid; place-items:center; flex:0 0 auto; }
+    .chev .ic { width:14px; height:14px; }
+
+    /* Layer-2 control rows */
+    .control-list { display:flex; flex-direction:column; gap:3px; }
+    .pick-row { display:flex; align-items:center; gap:9px; width:100%; padding:8px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; }
+    .pick-row.hot { background:var(--hover); border-color:var(--line); }
+    .pick-row > .ic { color:var(--accent); width:17px; height:17px; }
+    .pick-row.ep > .ic { color:var(--success); }
+    .pick-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .pick-name { font-size:12.5px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pick-sub { font-size:9.5px; color:var(--muted); }
+    .pick-badge { margin-left:auto; font-size:9px; font-weight:700; letter-spacing:.05em; color:var(--muted); white-space:nowrap; }
+    .pick-row.ep .pick-badge { color:var(--success); }
+
+    /* Empty state inside modal */
+    .empty-state { display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; padding:16px 8px 12px; }
+    .empty-emblem { display:grid; place-items:center; width:46px; height:46px; border:1px solid var(--line); border-radius:12px; background:var(--inset); color:var(--muted); }
+    .empty-emblem .ic { width:22px; height:22px; }
+    .empty-state h3 { margin:2px 0 0; font-size:15px; font-weight:700; letter-spacing:-.01em; line-height:1.3; }
+    .empty-state p { margin:0; max-width:290px; color:var(--sub); font-size:11px; line-height:1.55; }
+    .empty-state .small { color:var(--muted); font-size:10px; }
+
+    /* Splash states */
+    .panel.splash-panel { background:var(--bg); }
+    .splash { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:26px 30px 46px; position:relative; }
+    .splash-center { display:flex; flex-direction:column; align-items:center; text-align:center; gap:11px; max-width:336px; }
+    .splash-word { width:292px; max-width:100%; height:auto; margin-bottom:12px; }
+    .splash-emblem { display:grid; place-items:center; width:48px; height:48px; border:1px solid var(--line); border-radius:13px; background:var(--inset); color:var(--muted); }
+    .splash-emblem .ic { width:23px; height:23px; }
+    .splash h2 { margin:2px 0 0; font-size:19px; font-weight:700; letter-spacing:-.02em; line-height:1.25; }
+    .splash p { margin:0; color:var(--sub); font-size:11.5px; line-height:1.6; max-width:292px; }
+    .splash p.muted { color:var(--muted); font-size:10.5px; }
+    .splash-actions { width:100%; max-width:300px; display:flex; flex-direction:column; gap:7px; margin-top:10px; }
+    .splash-actions .btn { width:100%; height:34px; font-size:12px; }
+    .btn.block { display:flex; }
+    .splash-foot { position:absolute; left:0; right:0; bottom:14px; text-align:center; font-size:8.5px; letter-spacing:.08em; text-transform:uppercase; color:#636771; }
+
+    /* live-switch picker empty modal */
+    .empty-foot { display:flex; align-items:center; width:100%; gap:6px; }
+    .empty-foot .btn:first-child { margin-right:auto; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+</svg>
+
+<div class="brief">
+    <h1>SwitchyItchy — Load Control modal separation &amp; empty states</h1>
+    <p>Two layers, two clear titles · empty composition always reads clearly · bright green = Essential · cyan = Master Control</p>
+</div>
+
+<div class="stage">
+
+    <!-- 1 — Project composition picker -->
+    <div class="specimen">
+        <div class="specimen-cap"><b>1 — Project-level picker</b><span>Choose a composition</span></div>
+        <div class="panel">
+            <div class="topbar"><span class="brand-word">SWITCHY ITCHY</span></div>
+            <div class="view">
+                <div class="ghost-head"><div class="ghost-tile"></div><div style="flex:1"><div class="ghost-line" style="width:140px"></div></div></div>
+                <div class="ghost-card short"></div><div class="ghost-card"></div><div class="ghost-card"></div>
+            </div>
+            <div class="overlay"><div class="modal">
+                <div class="modal-head"><h2 class="modal-title">Choose a Composition</h2><button class="modal-close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                <div class="modal-body">
+                    <p class="modal-hint">Compositions that contain controls. Pick one to see its controls.</p>
+                    <div class="filters">
+                        <button class="filter active">All <span class="n">4</span></button>
+                        <button class="filter"><span class="dot mc"></span>Master Control <span class="n">2</span></button>
+                        <button class="filter"><span class="dot ep"></span>Essential <span class="n">3</span></button>
+                    </div>
+                    <div class="comp-list">
+                        <button class="comp-row hot">
+                            <span class="comp-tile both"><svg class="ic"><use href="#i-monitor"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Character</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips">
+                                    <span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">2</span> Master Controls</span>
+                                    <span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span>
+                                </span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Main Comp</span><span class="comp-folder">Shots / Cut 3</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">2</span> Essential Precomps</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile mc"><svg class="ic"><use href="#i-sliders"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Rig Master</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips"><span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">1</span> Master Control</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Lower Third</span><span class="comp-folder">Graphics</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-foot"><button class="btn ghost">Cancel</button></div>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- 2 — Active composition controls -->
+    <div class="specimen">
+        <div class="specimen-cap"><b>2 — Active composition controls</b><span>Load Control</span></div>
+        <div class="panel">
+            <div class="topbar"><span class="brand-word">SWITCHY ITCHY</span></div>
+            <div class="view">
+                <div class="ghost-head"><div class="ghost-tile"></div><div style="flex:1"><div class="ghost-line" style="width:140px"></div></div></div>
+                <div class="ghost-card short"></div><div class="ghost-card"></div><div class="ghost-card"></div>
+            </div>
+            <div class="overlay"><div class="modal">
+                <div class="modal-head"><h2 class="modal-title">Load Control</h2><button class="modal-close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                <div class="modal-body">
+                    <p class="modal-kicker"><svg class="ic"><use href="#i-monitor"/></svg>Controls in “Character”</p>
+                    <div class="control-list">
+                        <button class="pick-row hot">
+                            <svg class="ic"><use href="#i-sliders"/></svg>
+                            <span class="pick-copy"><span class="pick-name">Character Control</span><span class="pick-sub">Master Control · 3 controls</span></span>
+                            <span class="pick-badge">MCT</span>
+                        </button>
+                        <button class="pick-row ep">
+                            <svg class="ic"><use href="#i-layers"/></svg>
+                            <span class="pick-copy"><span class="pick-name">Hero Rig</span><span class="pick-sub">Essential Properties · 3 properties</span></span>
+                            <span class="pick-badge">Essential</span>
+                        </button>
+                        <button class="pick-row">
+                            <svg class="ic"><use href="#i-sliders"/></svg>
+                            <span class="pick-copy"><span class="pick-name">Secondary Rig</span><span class="pick-sub">Master Control · 1 control</span></span>
+                            <span class="pick-badge">MCT</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-foot"><button class="btn ghost">Cancel</button></div>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- 3 — Empty comp splash -->
+    <div class="specimen">
+        <div class="specimen-cap"><b>3 — Empty composition</b><span>Splash only · picker via button</span></div>
+        <div class="panel splash-panel">
+            <div class="splash">
+                <div class="splash-center">
+                    <img class="splash-word" src="../assets/wordmark.svg" alt="SwitchyItchy">
+                    <div class="splash-emblem"><svg class="ic"><use href="#i-layers"/></svg></div>
+                    <h2>No controls in “New Comp”</h2>
+                    <p>No Master Control or Essential Properties precomp yet.</p>
+                    <div class="splash-actions">
+                        <button class="btn primary block"><svg class="ic"><use href="#i-plus"/></svg>New Master Control</button>
+                        <button class="btn ghost block"><svg class="ic"><use href="#i-layers"/></svg>Choose another composition…</button>
+                    </div>
+                </div>
+                <div class="splash-foot">v3.4.14 · 2.9.1 compatible</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4 — removed: switching to an empty comp closes picker to splash -->
+</div>
+</body>
+</html>

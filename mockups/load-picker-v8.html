@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchyItchy — Load Picker Green Palette Mockup (Option C)</title>
+<style>
+    :root {
+        --bg:#1e1f22; --elev:#232428; --surface:#2b2d31; --surface-2:#303237; --hover:#35373c; --inset:#1a1b1e;
+        --line:#3f4147; --line-soft:#33353a; --text:#f2f3f5; --sub:#b5bac1; --muted:#80848e;
+        --accent:#339eff; --accent-2:#6bdcff; --accent-soft:rgba(51,158,255,.14);
+        --warn:#f0b95c; --danger:#ed6a6a;
+        --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; min-height:100%; }
+    body { background:#141518; color:var(--text); font:12px/1.4 var(--font); -webkit-font-smoothing:antialiased; padding:18px 20px 34px; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+
+    .brief { max-width:1480px; margin:0 auto 16px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .brief h1 { margin:0; font-size:14px; font-weight:700; letter-spacing:-.01em; }
+    .brief p { margin:0; color:var(--muted); font-size:10.5px; }
+
+    .stage { display:flex; flex-wrap:wrap; gap:22px; align-items:flex-start; justify-content:center; }
+    .specimen { display:flex; flex-direction:column; gap:7px; width:452px; max-width:100%;
+        --ep-text:#58bf97; --ep-border:rgba(195,174,255,.34); --ep-bg:rgba(195,174,255,.11); }
+    .specimen.jade     { --ep-text:#58bf97; --ep-border:rgba(88,191,151,.38); --ep-bg:rgba(88,191,151,.13); }
+    .specimen.sage     { --ep-text:#a9c2b6; --ep-border:rgba(169,194,182,.36); --ep-bg:rgba(169,194,182,.11); }
+    .specimen.pine     { --ep-text:#6fb397; --ep-border:rgba(111,179,151,.38); --ep-bg:rgba(111,179,151,.12); }
+    .specimen-cap { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:0 2px; }
+    .specimen-cap b { color:var(--sub); font-weight:700; }
+    .specimen-cap .rec { color:var(--accent-2); }
+    .swatches { display:inline-flex; align-items:center; gap:4px; }
+    .swatch { width:10px; height:10px; border-radius:3px; border:1px solid rgba(255,255,255,.15); }
+
+    .panel {
+        width:452px; max-width:100%; height:604px; overflow:hidden; display:flex; flex-direction:column; position:relative;
+        border:1px solid #34373d; border-radius:10px; background:var(--bg); box-shadow:0 22px 56px rgba(0,0,0,.5);
+    }
+    .topbar { display:flex; align-items:center; gap:10px; min-height:52px; padding:8px 12px; border-bottom:1px solid var(--line); background:rgba(30,31,34,.94); flex:0 0 auto; }
+    .brand-word { font-family:ui-monospace,Consolas,monospace; font-weight:800; font-size:17px; letter-spacing:.07em; color:var(--accent); white-space:nowrap; }
+    .view { flex:1; padding:14px 12px; display:flex; flex-direction:column; gap:12px; opacity:.28; filter:saturate(.6); pointer-events:none; }
+    .ghost-head { display:flex; align-items:center; gap:10px; }
+    .ghost-tile { width:34px; height:34px; border-radius:8px; border:1px solid var(--line); background:var(--surface); }
+    .ghost-line { height:10px; border-radius:4px; background:var(--surface-2); }
+    .ghost-card { height:58px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+    .ghost-card.short { height:44px; }
+
+    .overlay { position:absolute; inset:0; background:rgba(14,15,18,.58); display:flex; align-items:flex-start; justify-content:center; padding:68px 34px 22px; }
+    .modal { width:100%; max-width:384px; border:1px solid #484b52; border-radius:10px; background:var(--elev); box-shadow:0 16px 44px rgba(0,0,0,.55); overflow:hidden; display:flex; flex-direction:column; }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; padding:11px 12px; border-bottom:1px solid var(--line-soft); }
+    .modal-title { margin:0; font-size:15px; font-weight:700; letter-spacing:-.01em; }
+    .modal-close { display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--sub); }
+    .modal-close .ic { width:15px; height:15px; }
+    .modal-body { padding:12px 13px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+    .modal-hint { margin:0; color:var(--muted); font-size:10px; line-height:1.45; }
+    .modal-foot { display:flex; align-items:center; justify-content:flex-end; gap:6px; padding:10px 12px; border-top:1px solid var(--line-soft); background:rgba(30,31,34,.4); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:28px; padding:0 10px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--sub); font-size:11px; font-weight:600; }
+
+    .filter-row { display:flex; gap:5px; flex-wrap:wrap; }
+    .filter { display:inline-flex; align-items:center; gap:5px; height:23px; padding:0 8px; border:1px solid var(--line); border-radius:999px; background:var(--inset); color:var(--sub); font-size:9.5px; font-weight:700; white-space:nowrap; }
+    .filter .dot { width:6px; height:6px; border-radius:50%; }
+    .filter .dot.mc { background:var(--accent-2); }
+    .filter .dot.ep { background:var(--ep-text); }
+    .filter .n { color:var(--muted); font-weight:700; }
+    .filter.active { color:var(--text); border-color:rgba(51,158,255,.48); background:var(--accent-soft); }
+    .filter.active .n { color:var(--sub); }
+
+    .list { display:flex; flex-direction:column; gap:3px; }
+    .comp-row { display:flex; align-items:center; gap:9px; width:100%; padding:7px 8px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; }
+    .comp-row:hover, .comp-row.hot { background:var(--hover); border-color:var(--line); }
+    .comp-tile { width:28px; height:28px; border-radius:7px; display:grid; place-items:center; background:var(--surface); border:1px solid var(--line); color:var(--sub); flex:0 0 auto; }
+    .comp-tile .ic { width:14px; height:14px; }
+    .comp-tile.mc { color:var(--accent-2); border-color:rgba(107,220,255,.30); background:rgba(107,220,255,.08); }
+    .comp-tile.ep { color:var(--ep-text); border-color:var(--ep-border); background:var(--ep-bg); }
+    .comp-tile.both { color:var(--sub); background:linear-gradient(90deg, rgba(107,220,255,.16) 0 50%, var(--ep-bg) 50% 100%); border-color:#454850; }
+    .comp-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
+    .comp-top { display:flex; align-items:baseline; gap:8px; min-width:0; }
+    .comp-name { font-size:12.5px; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+    .comp-folder { margin-left:auto; flex:0 1 auto; max-width:118px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:9px; letter-spacing:.02em; }
+    .chev { color:var(--muted); display:grid; place-items:center; flex:0 0 auto; }
+    .chev .ic { width:14px; height:14px; }
+
+    .chips { display:flex; flex-wrap:wrap; gap:4px; }
+    .chip { display:inline-flex; align-items:center; gap:4px; height:19px; padding:0 6px; border:1px solid var(--line); border-radius:4px; font-size:9.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
+    .chip .ic { width:11px; height:11px; stroke-width:2; }
+    .chip.mc { color:var(--accent-2); border-color:rgba(107,220,255,.32); background:rgba(107,220,255,.09); }
+    .chip.ep { color:var(--ep-text); border-color:var(--ep-border); background:var(--ep-bg); }
+    .chip .n { font-weight:800; opacity:.92; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+
+<div class="brief">
+    <h1>SwitchyItchy — Option C: Essential Properties green palettes</h1>
+    <p>Master Control stays cyan. Essential Properties tested in Deep Jade, Neutral Sage and Muted Pine.</p>
+</div>
+
+<div class="stage">
+
+    <!-- LAVENDER -->
+    <div class="specimen jade">
+        <div class="specimen-cap"><b>Palette 1 — Deep Jade</b><span class="rec">Deeper</span>
+            <span class="swatches"><span class="swatch" style="background:#6bdcff"></span><span class="swatch" style="background:#58bf97"></span></span></div>
+        <div class="panel">
+            <div class="topbar"><span class="brand-word">SWITCHY ITCHY</span></div>
+            <div class="view">
+                <div class="ghost-head"><div class="ghost-tile"></div><div style="flex:1"><div class="ghost-line" style="width:130px"></div></div></div>
+                <div class="ghost-card short"></div><div class="ghost-card"></div><div class="ghost-card"></div>
+            </div>
+            <div class="overlay"><div class="modal">
+                <div class="modal-head"><h2 class="modal-title">Load Control</h2><button class="modal-close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                <div class="modal-body">
+                    <p class="modal-hint">No composition is active. Choose a composition:</p>
+                    <div class="filter-row">
+                        <button class="filter active">All <span class="n">4</span></button>
+                        <button class="filter"><span class="dot mc"></span>Master Control <span class="n">2</span></button>
+                        <button class="filter"><span class="dot ep"></span>Essential <span class="n">3</span></button>
+                    </div>
+                    <div class="list">
+                        <button class="comp-row hot">
+                            <span class="comp-tile both"><svg class="ic"><use href="#i-monitor"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Character</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips">
+                                    <span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">2</span> Master Controls</span>
+                                    <span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span>
+                                </span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Main Comp</span><span class="comp-folder">Shots / Cut 3</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">2</span> Essential Precomps</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile mc"><svg class="ic"><use href="#i-sliders"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Rig Master</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips"><span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">1</span> Master Control</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Lower Third</span><span class="comp-folder">Graphics</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-foot"><button class="btn ghost">Cancel</button></div>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- AMBER -->
+    <div class="specimen sage">
+        <div class="specimen-cap"><b>Palette 2 — Neutral Sage</b><span>Neutral</span>
+            <span class="swatches"><span class="swatch" style="background:#6bdcff"></span><span class="swatch" style="background:#a9c2b6"></span></span></div>
+        <div class="panel">
+            <div class="topbar"><span class="brand-word">SWITCHY ITCHY</span></div>
+            <div class="view">
+                <div class="ghost-head"><div class="ghost-tile"></div><div style="flex:1"><div class="ghost-line" style="width:130px"></div></div></div>
+                <div class="ghost-card short"></div><div class="ghost-card"></div><div class="ghost-card"></div>
+            </div>
+            <div class="overlay"><div class="modal">
+                <div class="modal-head"><h2 class="modal-title">Load Control</h2><button class="modal-close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                <div class="modal-body">
+                    <p class="modal-hint">No composition is active. Choose a composition:</p>
+                    <div class="filter-row">
+                        <button class="filter active">All <span class="n">4</span></button>
+                        <button class="filter"><span class="dot mc"></span>Master Control <span class="n">2</span></button>
+                        <button class="filter"><span class="dot ep"></span>Essential <span class="n">3</span></button>
+                    </div>
+                    <div class="list">
+                        <button class="comp-row hot">
+                            <span class="comp-tile both"><svg class="ic"><use href="#i-monitor"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Character</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips">
+                                    <span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">2</span> Master Controls</span>
+                                    <span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span>
+                                </span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Main Comp</span><span class="comp-folder">Shots / Cut 3</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">2</span> Essential Precomps</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile mc"><svg class="ic"><use href="#i-sliders"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Rig Master</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips"><span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">1</span> Master Control</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Lower Third</span><span class="comp-folder">Graphics</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-foot"><button class="btn ghost">Cancel</button></div>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- ROSE -->
+    <div class="specimen pine">
+        <div class="specimen-cap"><b>Palette 3 — Muted Pine</b><span>Deep + neutral</span>
+            <span class="swatches"><span class="swatch" style="background:#6bdcff"></span><span class="swatch" style="background:#6fb397"></span></span></div>
+        <div class="panel">
+            <div class="topbar"><span class="brand-word">SWITCHY ITCHY</span></div>
+            <div class="view">
+                <div class="ghost-head"><div class="ghost-tile"></div><div style="flex:1"><div class="ghost-line" style="width:130px"></div></div></div>
+                <div class="ghost-card short"></div><div class="ghost-card"></div><div class="ghost-card"></div>
+            </div>
+            <div class="overlay"><div class="modal">
+                <div class="modal-head"><h2 class="modal-title">Load Control</h2><button class="modal-close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+                <div class="modal-body">
+                    <p class="modal-hint">No composition is active. Choose a composition:</p>
+                    <div class="filter-row">
+                        <button class="filter active">All <span class="n">4</span></button>
+                        <button class="filter"><span class="dot mc"></span>Master Control <span class="n">2</span></button>
+                        <button class="filter"><span class="dot ep"></span>Essential <span class="n">3</span></button>
+                    </div>
+                    <div class="list">
+                        <button class="comp-row hot">
+                            <span class="comp-tile both"><svg class="ic"><use href="#i-monitor"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Character</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips">
+                                    <span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">2</span> Master Controls</span>
+                                    <span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span>
+                                </span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Main Comp</span><span class="comp-folder">Shots / Cut 3</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">2</span> Essential Precomps</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile mc"><svg class="ic"><use href="#i-sliders"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Rig Master</span><span class="comp-folder">Rigs</span></span>
+                                <span class="chips"><span class="chip mc"><svg class="ic"><use href="#i-sliders"/></svg><span class="n">1</span> Master Control</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                        <button class="comp-row">
+                            <span class="comp-tile ep"><svg class="ic"><use href="#i-layers"/></svg></span>
+                            <span class="comp-copy">
+                                <span class="comp-top"><span class="comp-name">Lower Third</span><span class="comp-folder">Graphics</span></span>
+                                <span class="chips"><span class="chip ep"><svg class="ic"><use href="#i-layers"/></svg><span class="n">1</span> Essential Precomp</span></span>
+                            </span>
+                            <span class="chev"><svg class="ic"><use href="#i-chev"/></svg></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-foot"><button class="btn ghost">Cancel</button></div>
+            </div></div>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>
+
