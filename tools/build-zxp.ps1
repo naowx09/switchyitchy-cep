@@ -1,4 +1,4 @@
-# SwitchyItchy 3.4.14 - Windows build
+# SwitchyItchy 3.4.15 - Windows build
 # Usage:  .\tools\build-zxp.ps1
 # Requires: tools\win64\ZXPSignCmd.exe, certificate\SwitchyItchy.p12,
 #           certificate\p12-password.txt (or $env:SI_P12_PASSWORD).

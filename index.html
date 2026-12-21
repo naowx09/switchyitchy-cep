@@ -10,12 +10,13 @@
 <div id="app" class="app">
     <header class="topbar" id="topbar">
         <div class="brand" id="brand" aria-label="SwitchyItchy"></div>
+        <div class="build-badge" id="buildBadge" aria-label="Version"></div>
     </header>
     <div id="updateBar" class="update-bar" role="status" hidden>
         <span class="update-bar-dot" aria-hidden="true"></span>
         <span id="updateMessage" class="update-bar-text"></span>
-        <button class="update-bar-link" type="button" data-action="update-view">View update</button>
-        <button class="update-bar-dismiss" type="button" data-action="update-dismiss" aria-label="Dismiss update notification" data-tip="Dismiss">&times;</button>
+        <button class="update-bar-link" id="updateAction" type="button" data-action="update-view">Download update</button>
+        <button class="update-bar-dismiss" id="updateDismiss" type="button" data-action="update-dismiss" aria-label="Dismiss update notification" data-tip="Dismiss">&times;</button>
     </div>
     <div id="progress" class="progress" hidden><span></span></div>
     <main id="view" class="view" tabindex="-1"></main>

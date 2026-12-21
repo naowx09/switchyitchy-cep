@@ -1,8 +1,8 @@
 (function () {
     "use strict";
 
-    var VERSION = "3.4.14";
-    var BUILD_ID = "3.4.14_cep_41";
+    var VERSION = "3.4.15";
+    var BUILD_ID = "3.4.15_cep_43";
     var UPDATE_API = "https://api.github.com/repos/naowx09/switchyitchy-cep/releases/latest";
     var UPDATE_RELEASES = "https://github.com/naowx09/switchyitchy-cep/releases";
     var UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -104,6 +104,11 @@
         return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
     }
     function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+    function buildNumberText() {
+        var m = String(BUILD_ID || "").match(/_cep_(\d+)$/i);
+        return m ? m[1] : String(BUILD_ID || "");
+    }
+    function versionLabelText() { return "v" + VERSION + " · build " + buildNumberText(); }
     function safeText(v) { return String(v === null || v === undefined ? "" : v); }
     function versionParts(value) {
         var m = String(value || "").replace(/^v/i, "").match(/(\d+)\.(\d+)\.(\d+)/);
@@ -193,6 +198,8 @@
         lock: null,
         lastControllerId: null,
         updateInfo: null,
+        updateDownload: null,
+        updateDownloading: false,
         updateDismissed: null,
         updateTimer: null,
         busyTimer: null,
@@ -480,29 +487,329 @@
             brand.innerHTML = '<span class="brand-mark">' + wordmarkImg("") + "</span>";
             brand.setAttribute("data-built", "1");
         }
+        var buildBadge = $("#buildBadge");
+        if (buildBadge) {
+            var buildText = versionLabelText();
+            if (buildBadge.textContent !== buildText) buildBadge.textContent = buildText;
+            buildBadge.setAttribute("data-tip", "Build " + BUILD_ID);
+            buildBadge.setAttribute("aria-label", "SwitchyItchy version " + VERSION + ", build " + BUILD_ID);
+        }
         var updateBar = $("#updateBar"), updateMessage = $("#updateMessage");
         if (updateBar) {
             var update = App.updateInfo;
+            var dl = update && App.updateDownload && App.updateDownload.tag === update.tag ? App.updateDownload : null;
+            var dlBusy = !!(dl && (dl.status === "downloading" || dl.status === "verifying"));
+            var dlReady = !!(dl && dl.status === "ready" && dl.path);
+            var updateLabel = update ? String(update.tag).replace(/^v/i, "") : "";
             updateBar.hidden = !update;
-            if (update && updateMessage) updateMessage.textContent = "SwitchyItchy " + String(update.tag).replace(/^v/i, "") + " is available.";
+            if (updateMessage) {
+                if (!update) updateMessage.textContent = "";
+                else if (dlBusy) updateMessage.textContent = dl.status === "verifying"
+                    ? "Verifying SwitchyItchy " + updateLabel + " update…"
+                    : "Downloading SwitchyItchy " + updateLabel + " update…";
+                else if (dlReady) updateMessage.textContent = "SwitchyItchy " + updateLabel + " is ready to install.";
+                else updateMessage.textContent = "SwitchyItchy " + updateLabel + " is available.";
+            }
+            var updateAction = $("#updateAction");
+            if (updateAction) {
+                updateAction.disabled = dlBusy;
+                updateAction.textContent = dlBusy
+                    ? (dl.status === "verifying" ? "Verifying…" : "Downloading…")
+                    : (dlReady ? "Install update" : "Download update");
+            }
+            var updateDismiss = $("#updateDismiss");
+            if (updateDismiss) updateDismiss.disabled = dlBusy;
         }
         updateConnectionFromState();
     }
-    function checkForUpdates() {
-        if (typeof fetch !== "function") return;
-        fetch(UPDATE_API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
+    function fetchLatestRelease() {
+        if (typeof fetch !== "function") return Promise.reject(new Error("Updates need network access."));
+        return fetch(UPDATE_API, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" })
             .then(function (response) {
                 if (!response.ok) throw new Error("Update check failed.");
                 return response.json();
-            })
+            });
+    }
+    function checkForUpdates() {
+        return fetchLatestRelease()
             .then(function (release) {
                 if (!release || !release.tag_name || release.draft || release.prerelease) return;
                 var tag = String(release.tag_name);
                 if (App.updateDismissed === tag || !isNewerVersion(tag, VERSION)) return;
+                if (App.updateDownload && App.updateDownload.tag !== tag) App.updateDownload = null;
                 App.updateInfo = { tag: tag, url: release.html_url || UPDATE_RELEASES };
                 renderChrome();
             })
             .catch(function () {});
+    }
+
+    /* ---------------- Updates ---------------- */
+    function openExternalUrl(url) {
+        if (!url) return;
+        try {
+            if (CS && typeof CS.openURLInDefaultBrowser === "function") {
+                CS.openURLInDefaultBrowser(url);
+                return;
+            }
+        } catch (ignoreBrowser) {}
+        try { window.open(url, "_blank"); } catch (ignoreWindow) {}
+    }
+    function nodeModule(name) {
+        try {
+            if (window.cep_node && typeof window.cep_node.require === "function") return window.cep_node.require(name);
+        } catch (ignoreCepNode) {}
+        try {
+            if (typeof require === "function") return require(name);
+        } catch (ignoreRequire) {}
+        return null;
+    }
+    function launchNodeCommand(cp, command, args) {
+        return new Promise(function (resolve, reject) {
+            var child;
+            try {
+                child = cp.spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+            } catch (err) { reject(err); return; }
+            var settled = false;
+            child.once("error", function (err) {
+                if (settled) return;
+                settled = true;
+                reject(new Error("Could not open the file: " + (err && err.message ? err.message : "unknown error")));
+            });
+            child.once("spawn", function () {
+                if (settled) return;
+                settled = true;
+                try { child.unref(); } catch (ignoreUnref) {}
+                resolve();
+            });
+        });
+    }
+    var realUpdateBridge = null;
+    function createNodeUpdateBridge() {
+        var https = nodeModule("https");
+        var crypto = nodeModule("crypto");
+        var fs = nodeModule("fs");
+        var os = nodeModule("os");
+        var path = nodeModule("path");
+        var cp = nodeModule("child_process");
+        var nodeUrl = nodeModule("url");
+        var buffer = nodeModule("buffer");
+        if (!https || !crypto || !fs || !os || !path || !cp || !nodeUrl || !buffer || !buffer.Buffer) {
+            throw new Error("The update runtime is unavailable. Fully quit and reopen After Effects, then try again.");
+        }
+        var NodeBuffer = buffer.Buffer;
+        function fetchBuffer(url, maxBytes, redirects) {
+            return new Promise(function (resolve, reject) {
+                var request;
+                try {
+                    request = https.get(url, {
+                        headers: { "User-Agent": "SwitchyItchy/" + VERSION + " (CEP)", "Accept": "*/*" }
+                    }, function (res) {
+                        var status = res.statusCode || 0;
+                        var location = res.headers ? res.headers.location : "";
+                        if (status >= 300 && status < 400 && location) {
+                            res.resume();
+                            if (redirects >= 5) { reject(new Error("Too many update download redirects.")); return; }
+                            var next = "";
+                            try { next = nodeUrl.resolve(url, Array.isArray(location) ? location[0] : location); }
+                            catch (ignoreResolve) { reject(new Error("Invalid update download redirect.")); return; }
+                            if (!/^https:\/\//i.test(next)) { reject(new Error("The update download must use HTTPS.")); return; }
+                            fetchBuffer(next, maxBytes, redirects + 1).then(resolve, reject);
+                            return;
+                        }
+                        if (status < 200 || status >= 300) {
+                            res.resume();
+                            reject(new Error("The update download failed (HTTP " + status + ")."));
+                            return;
+                        }
+                        var total = 0, chunks = [], failed = false;
+                        res.on("data", function (chunk) {
+                            if (failed) return;
+                            total += chunk.length;
+                            if (total > maxBytes) {
+                                failed = true;
+                                res.destroy();
+                                reject(new Error("The update download is too large."));
+                                return;
+                            }
+                            chunks.push(chunk);
+                        });
+                        res.on("end", function () { if (!failed) resolve(NodeBuffer.concat(chunks)); });
+                        res.on("error", function (err) { if (!failed) { failed = true; reject(err); } });
+                    });
+                } catch (err) { reject(err); return; }
+                request.setTimeout(30000, function () { request.destroy(new Error("The update download timed out.")); });
+                request.on("error", function (err) { reject(err); });
+            });
+        }
+        return {
+            fetchText: function (url) {
+                return fetchBuffer(url, 64 * 1024, 0).then(function (bytes) { return bytes.toString("utf8"); });
+            },
+            fetchBytes: function (url) { return fetchBuffer(url, 40 * 1024 * 1024, 0); },
+            sha256Hex: function (bytes) { return crypto.createHash("sha256").update(bytes).digest("hex"); },
+            saveDownload: function (fileName, bytes) {
+                var safeName = String(fileName || "SwitchyItchy-update.zxp").replace(/[^A-Za-z0-9._-]/g, "_");
+                if (!/\.zxp$/i.test(safeName)) safeName += ".zxp";
+                var dirs = [];
+                try { var home = os.homedir(); if (home) dirs.push(path.join(home, "Downloads")); } catch (ignoreHome) {}
+                dirs.push(os.tmpdir());
+                var lastError = null;
+                for (var i = 0; i < dirs.length; i++) {
+                    try {
+                        var dir = dirs[i];
+                        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+                        var target = path.join(dir, safeName);
+                        fs.writeFileSync(target, bytes);
+                        return Promise.resolve({ path: target, fileName: safeName });
+                    } catch (err) { lastError = err; }
+                }
+                return Promise.reject(lastError || new Error("Could not save the update file."));
+            },
+            openFile: function (filePath) {
+                if (IS_MAC) return launchNodeCommand(cp, "open", [filePath]);
+                return launchNodeCommand(cp, "cmd.exe", ["/c", "start", "", filePath]);
+            },
+            revealFile: function (filePath) {
+                if (IS_MAC) return launchNodeCommand(cp, "open", ["-R", filePath]);
+                return launchNodeCommand(cp, "explorer.exe", [path.dirname(filePath)]);
+            }
+        };
+    }
+    function updateBridge() {
+        if (HAS_PREVIEW && window.SI_PREVIEW && window.SI_PREVIEW.updateBridge) return window.SI_PREVIEW.updateBridge;
+        if (realUpdateBridge) return realUpdateBridge;
+        realUpdateBridge = createNodeUpdateBridge();
+        return realUpdateBridge;
+    }
+    function updateErrorText(err) {
+        return err && err.message ? err.message : String(err || "The update could not be completed.");
+    }
+    function openUpdateReadyModal(ready) {
+        if (!ready || !ready.path) return;
+        var version = String(ready.tag || "").replace(/^v/i, "");
+        openModal({
+            title: "Update Ready",
+            body: '<p class="modal-message">SwitchyItchy ' + esc(version) + ' is downloaded and verified.</p>' +
+                '<p class="modal-hint">Open the installer to update the panel, then fully quit and reopen After Effects. Your current version keeps working until you install.</p>' +
+                '<div class="update-file"><span>Saved to</span><code>' + esc(ready.path) + '</code></div>',
+            footer: '<button class="btn ghost foot-left" data-mact="release-page">Release Page</button>' +
+                '<button class="btn ghost" data-mact="reveal-file">Show in Folder</button>' +
+                '<button class="btn primary" data-mact="open-file">Open Installer</button>',
+            actions: {
+                "release-page": function () {
+                    openExternalUrl((App.updateInfo && App.updateInfo.url) || UPDATE_RELEASES);
+                    closeModal();
+                },
+                "reveal-file": function () {
+                    try {
+                        var pending = updateBridge().revealFile(ready.path);
+                        if (pending && pending.catch) pending.catch(function (err) { toast("error", updateErrorText(err)); });
+                    } catch (err) { toast("error", updateErrorText(err)); }
+                },
+                "open-file": async function () {
+                    try {
+                        await updateBridge().openFile(ready.path);
+                        closeModal();
+                        toast("success", "Installer opened. Fully quit and reopen After Effects after updating.");
+                    } catch (err) { toast("error", updateErrorText(err)); }
+                }
+            }
+        });
+    }
+    function openUpdateFailedModal(message) {
+        openModal({
+            title: "Update Failed",
+            body: '<p class="modal-message">' + esc(message) + '</p>' +
+                '<p class="modal-hint">You can try again, or download the update from the release page.</p>',
+            footer: '<button class="btn ghost foot-left" data-mact="release-page">Release Page</button>' +
+                '<button class="btn ghost" data-mact="close">Close</button>' +
+                '<button class="btn primary" data-mact="retry">Try Again</button>',
+            actions: {
+                "release-page": function () {
+                    openExternalUrl((App.updateInfo && App.updateInfo.url) || UPDATE_RELEASES);
+                    closeModal();
+                },
+                "retry": function () {
+                    closeModal();
+                    startUpdateDownload();
+                }
+            }
+        });
+    }
+    async function startUpdateDownload() {
+        if (App.updateDownloading) return;
+        if (App.updateDownload && App.updateDownload.status === "ready" && App.updateDownload.path) {
+            openUpdateReadyModal(App.updateDownload);
+            return;
+        }
+        var info = App.updateInfo;
+        if (!info || !info.tag) return;
+        App.updateDownloading = true;
+        App.updateDownload = { tag: info.tag, status: "downloading" };
+        renderChrome();
+        try {
+            var release = await fetchLatestRelease();
+            if (!release || !release.tag_name || release.draft || release.prerelease) throw new Error("No published update is available.");
+            var tag = String(release.tag_name);
+            if (!isNewerVersion(tag, VERSION)) {
+                App.updateInfo = null;
+                App.updateDownload = null;
+                toast("info", "SwitchyItchy is up to date.");
+                return;
+            }
+            App.updateInfo = { tag: tag, url: release.html_url || UPDATE_RELEASES };
+            var version = tag.replace(/^v/i, "");
+            var assets = release.assets || [];
+            var zxpAsset = null, shaAsset = null, i;
+            for (i = 0; i < assets.length; i++) {
+                var asset = assets[i] || {};
+                var name = String(asset.name || "");
+                var url = String(asset.browser_download_url || "");
+                if (!url) continue;
+                if (/\.zxp$/i.test(name)) {
+                    if (!zxpAsset || name === "SwitchyItchy-" + version + ".zxp") zxpAsset = { name: name, url: url };
+                } else if (/\.sha256$/i.test(name)) {
+                    if (!shaAsset || name === "SwitchyItchy-" + version + ".sha256") shaAsset = { name: name, url: url };
+                }
+            }
+            if (!zxpAsset || !shaAsset) throw new Error("The latest release is missing the update package or checksum.");
+            if (!/^https:\/\//i.test(zxpAsset.url) || !/^https:\/\//i.test(shaAsset.url)) throw new Error("The update download links are not secure.");
+            App.updateDownload = { tag: tag, status: "downloading", fileName: zxpAsset.name };
+            renderChrome();
+            var bridge = updateBridge();
+            var downloads = await Promise.all([bridge.fetchText(shaAsset.url), bridge.fetchBytes(zxpAsset.url)]);
+            var shaText = String(downloads[0] === null || downloads[0] === undefined ? "" : downloads[0]);
+            var bytes = downloads[1];
+            App.updateDownload.status = "verifying";
+            renderChrome();
+            var match = shaText.match(/\b([a-fA-F0-9]{64})\b/);
+            if (!match) throw new Error("The update checksum file is invalid.");
+            var expected = match[1].toLowerCase();
+            var actual = String(bridge.sha256Hex(bytes) || "").toLowerCase();
+            if (actual !== expected) throw new Error("The update download failed checksum verification. Please try again.");
+            var saved = await bridge.saveDownload(zxpAsset.name, bytes);
+            if (!saved || !saved.path) throw new Error("The update file could not be saved.");
+            var ready = {
+                tag: tag,
+                status: "ready",
+                fileName: saved.fileName || zxpAsset.name,
+                path: saved.path,
+                sha256: actual
+            };
+            App.updateDownload = ready;
+            renderChrome();
+            if (!App.modal) openUpdateReadyModal(ready);
+            else toast("success", "Update downloaded and verified. Click Install update to continue.");
+        } catch (err) {
+            App.updateDownload = null;
+            renderChrome();
+            var message = updateErrorText(err);
+            if (App.modal) toast("error", message);
+            else openUpdateFailedModal(message);
+        } finally {
+            App.updateDownloading = false;
+            renderChrome();
+        }
     }
 
     function renderFatal() {
@@ -523,7 +830,7 @@
                 '<button class="btn block" data-action="refresh-state">' + icon("refresh") + "Refresh</button>" +
                 "</div>" +
                 "</div>" +
-                '<div class="splash-foot">After Effects ' + (HAS_PREVIEW ? "preview" : "connected") + "</div></div>";
+                '<div class="splash-foot">After Effects ' + (HAS_PREVIEW ? "preview" : "connected") + " · " + versionLabelText() + "</div></div>";
         }
         var loadables = App.state.loadables || { controllers: 0, essentials: 0 };
         var nCtl = loadables.controllers || 0, nEss = loadables.essentials || 0;
@@ -538,7 +845,7 @@
                 '<button class="btn primary block" data-action="load-control">' + icon("corner-down-right") + "Load Control…</button>" +
                 '<button class="btn block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
                 "</div></div>" +
-                '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div>";
+                '<div class="splash-foot">' + versionLabelText() + " · 2.9.1 compatible</div></div>";
         }
         return '<div class="splash"><div class="splash-center">' + wm +
             '<div class="splash-emblem">' + icon("layers") + "</div>" +
@@ -548,7 +855,7 @@
             '<button class="btn primary block" data-action="new-controller">' + icon("plus") + "New Master Control</button>" +
             '<button class="btn block" data-action="load-control">' + icon("layers") + "Choose another composition…</button>" +
             "</div></div>" +
-            '<div class="splash-foot">v' + VERSION + " · 2.9.1 compatible</div></div>";
+            '<div class="splash-foot">' + versionLabelText() + " · 2.9.1 compatible</div></div>";
     }
 
     /* ---------------- Workspace ---------------- */
@@ -3220,23 +3527,15 @@
     var ACTIONS = {
         "retry-boot": function () { boot(); },
         "refresh-state": function () { refreshState({ preserveScroll: true }); },
-        "update-view": function () {
-            var info = App.updateInfo;
-            if (!info || !info.url) return;
-            try {
-                if (CS && typeof CS.openURLInDefaultBrowser === "function") {
-                    CS.openURLInDefaultBrowser(info.url);
-                    return;
-                }
-            } catch (ignoreBrowser) {}
-            try { window.open(info.url, "_blank"); } catch (ignoreWindow) {}
-        },
+        "update-view": function () { startUpdateDownload(); },
         "update-dismiss": function () {
             var info = App.updateInfo;
             if (!info) return;
+            if (App.updateDownloading) return;
             App.updateDismissed = info.tag;
             try { localStorage.setItem("si.updateDismissed", info.tag); } catch (ignoreStore) {}
             App.updateInfo = null;
+            App.updateDownload = null;
             renderChrome();
         },
         "new-controller": function () {
